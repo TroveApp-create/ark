@@ -19,8 +19,10 @@ try:
     from libzim.search import Query, Searcher
     from libzim.suggestion import SuggestionSearcher
     HAVE_LIBZIM = True
-except ImportError:  # the server still runs with just the Handbook
+    LIBZIM_ERROR = ""
+except ImportError as e:  # the server still runs with just the Handbook
     HAVE_LIBZIM = False
+    LIBZIM_ERROR = str(e)
 
 # Optional per-book display settings: data/zim/books.json
 #   {"wikihow_en_maxi": {"title": "WikiHow", "priority": 10, "section": "survival"}}
@@ -200,7 +202,10 @@ class Library:
     def load(self):
         """Open any ZIM files not loaded yet. Called at start and every 30 s, so
         newly downloaded books appear without restarting Ark."""
-        if not HAVE_LIBZIM or not self.zim_dir.exists():
+        if not HAVE_LIBZIM:
+            self.errors["libzim"] = "Library support unavailable: " + LIBZIM_ERROR
+            return
+        if not self.zim_dir.exists():
             return
         meta_file = self.zim_dir / "books.json"
         meta = json.loads(meta_file.read_text()) if meta_file.exists() else {}

@@ -1,0 +1,48 @@
+name: Build desktop apps (Windows .exe, Mac .dmg)
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: windows
+          - os: macos-latest        # Apple Silicon (M1/M2/M3/M4)
+            label: mac-apple-silicon
+          - os: macos-13            # Intel Macs
+            label: mac-intel
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install build tools
+        run: python -m pip install pyinstaller libzim
+      - name: Build
+        run: pyinstaller --noconfirm desktop/ark.spec
+      - name: Package
+        shell: bash
+        run: |
+          VER=$(cat os/VERSION)
+          mkdir -p out
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            cp dist/Ark.exe "out/Ark-$VER-windows.exe"
+            python desktop/smoke_test.py dist/Ark.exe
+          else
+            python desktop/smoke_test.py dist/Ark.app/Contents/MacOS/Ark
+            hdiutil create -volname "Ark $VER" -srcfolder dist/Ark.app -ov -format UDZO "out/Ark-$VER-${{ matrix.label }}.dmg"
+          fi
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ark-${{ matrix.label }}
+          path: out/*
+          retention-days: 30

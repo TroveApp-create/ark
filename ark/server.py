@@ -1,6 +1,7 @@
 """Ark HTTP server. Python standard library only (plus optional libzim)."""
 import json
 import mimetypes
+import os
 import re
 import sys
 import threading
@@ -146,6 +147,12 @@ class Handler(BaseHTTPRequestHandler):
     # ---- routing -------------------------------------------------------
     def do_POST(self):
         url = urlparse(self.path)
+        if url.path == "/api/system/quit":
+            if not (config.DESKTOP and self.is_local()):
+                return self.send_json({"error": "only in the desktop app"}, 403)
+            self.send_json({"ok": True})
+            threading.Timer(0.5, lambda: os._exit(0)).start()
+            return
         if url.path in ("/api/system/power", "/api/system/hotspot"):
             if not (config.OS_MODE and self.is_local()):
                 return self.send_json({"error": "only from the Ark OS screen"}, 403)
@@ -226,7 +233,7 @@ class Handler(BaseHTTPRequestHandler):
         if route == "vault":
             return self.send_json({**app.vault.summary(catalog()), "job": app.jobs.status()})
         if route == "system":
-            return self.send_json({**system.status(), "local": self.is_local()})
+            return self.send_json({**system.status(), "local": self.is_local(), "desktop": config.DESKTOP})
         if route == "maps":
             return self.send_json(app.maps.list())
         if route == "updates":

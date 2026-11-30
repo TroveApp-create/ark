@@ -2,7 +2,10 @@
 import os
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+import sys
+
+# In the desktop app (PyInstaller) the code, guides and web pages are unpacked to sys._MEIPASS.
+ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
 
 
 def _env(name, default):
@@ -60,3 +63,6 @@ LANGUAGES = _env("LANGUAGES", "")
 # Offline maps fetched automatically when online: "world" plus places, separated by ";"
 # e.g. "world;Texas;Home=-98.1,30.0,-97.4,30.6"  ("" to disable)
 MAPS = _env("MAPS", "world")
+
+# Running as the Windows/Mac desktop app: shows a Quit button, no self-update of code.
+DESKTOP = _env("DESKTOP", "") == "1"

@@ -151,7 +151,9 @@ class Updater:
         problems = []
         print(f"== Checking for Ark updates ({datetime.now():%Y-%m-%d %H:%M})")
         try:
-            if update_code(config.ROOT, config.REPO, config.GITHUB_TOKEN):
+            if getattr(sys, "frozen", False):
+                print("Desktop app: new versions of Ark come as a new .exe/.dmg download.")
+            elif update_code(config.ROOT, config.REPO, config.GITHUB_TOKEN):
                 self.state["restart_pending"] = True
         except Exception as e:
             problems.append("code")

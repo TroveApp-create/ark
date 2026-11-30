@@ -522,6 +522,12 @@
   // ---------- Ark OS system bar (only on the Raspberry Pi image) ----------
   function osBar() {
     getJSON("/api/system").then(function (sys) {
+      if (sys.desktop && sys.local && !document.getElementById("quit")) {  // desktop app: a way to stop Ark
+        var q = document.createElement("button");
+        q.id = "quit"; q.className = "secondary"; q.textContent = "⏻ Quit Ark"; q.title = "Stop Ark on this computer";
+        q.onclick = function () { if (confirm("Quit Ark?")) postJSON("/api/system/quit", {}).then(function () { document.body.innerHTML = "<h1 style='padding:40px'>Ark has stopped. You can close this tab.</h1>"; }); };
+        document.querySelector("header").appendChild(q);
+      }
       if (!sys.os_mode) return;
       var bar = document.getElementById("osbar");
       if (!bar) {
