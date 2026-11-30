@@ -377,3 +377,69 @@ class UpdaterTest(unittest.TestCase):
             u.cycle()
         self.assertIn("No internet", u.state["last_result"])
         app.jobs.start_fn.assert_not_called()
+
+
+@unittest.skipUnless(__import__("shutil").which("mcopy") and __import__("shutil").which("mkfs.fat"), "needs mtools, dosfstools")
+class OSImageTest(unittest.TestCase):
+    """Build Ark OS on a miniature Raspberry Pi OS image, then run first boot against a fake root."""
+
+    def fake_base(self, d, cloud_init):
+        import struct
+        env = dict(os.environ, MTOOLS_SKIP_CHECK="1")
+        fat = d / "fat.bin"
+        subprocess.run(["truncate", "-s", "40M", str(fat)], check=True)
+        subprocess.run(["mkfs.fat", "-F", "32", str(fat)], check=True, capture_output=True)
+        (d / "cmdline.txt").write_text("console=tty1 root=PARTUUID=1234-02 rootwait\n")
+        files = ["cmdline.txt"]
+        if cloud_init:
+            (d / "user-data").write_text("#cloud-config\nruncmd:\n  - [echo, hi]\n")
+            files.append("user-data")
+        for f in files:
+            subprocess.run(["mcopy", "-i", str(fat), str(d / f), "::/" + f], check=True, env=env)
+        img = d / "base.img"
+        with open(img, "wb") as o:
+            mbr = bytearray(512)
+            mbr[446:462] = bytes([0, 0, 0, 0, 0x0C, 0, 0, 0]) + struct.pack("<II", 2048, 81920)
+            mbr[510:512] = b"\x55\xaa"
+            o.write(mbr)
+            o.seek(2048 * 512)
+            o.write(fat.read_bytes())
+        return img
+
+    def read(self, img, path):
+        return subprocess.run(["mtype", "-i", f"{img}@@{2048 * 512}", "::/" + path], capture_output=True, text=True,
+                              env=dict(os.environ, MTOOLS_SKIP_CHECK="1")).stdout
+
+    def test_build_and_first_boot(self):
+        for cloud in (False, True):
+            with self.subTest(cloud_init=cloud), tempfile.TemporaryDirectory() as d:
+                d = Path(d)
+                base = self.fake_base(d, cloud)
+                r = subprocess.run([sys.executable, str(ROOT / "os" / "build_image.py"), "--base", str(base),
+                                    "--no-compress", "--wifi-password", "it's a secret"], capture_output=True, text=True)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                img = next((ROOT / "os" / "build").glob("ark-os-*.img"))
+                try:
+                    if cloud:
+                        ud = self.read(img, "user-data")
+                        self.assertIn("[bash, /boot/firmware/ark/firstboot.sh]", ud)
+                        self.assertIn("[echo, hi]", ud)          # existing commands kept
+                    else:
+                        self.assertIn("systemd.run=/boot/firmware/ark/firstboot.sh", self.read(img, "cmdline.txt"))
+                    self.assertTrue(self.read(img, "userconf.txt").startswith("ark:$6$"))
+                    boot = d / "boot"
+                    boot.mkdir()
+                    subprocess.run(["mcopy", "-s", "-i", f"{img}@@{2048 * 512}", "::/ark", str(boot)], check=True,
+                                   env=dict(os.environ, MTOOLS_SKIP_CHECK="1"))
+                    (boot / "cmdline.txt").write_text("x\n")
+                    root = d / "root"
+                    r = subprocess.run(["bash", str(boot / "ark" / "firstboot.sh")], capture_output=True, text=True,
+                                       env=dict(os.environ, ARK_ROOT=str(root), ARK_BOOT=str(boot), ARK_DRY="1"))
+                    self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                    self.assertIn("wifi-sec.psk it's a secret", r.stdout)
+                    self.assertTrue((root / "opt/ark/ark/server.py").exists())
+                    self.assertTrue((root / "etc/systemd/system/ark.service").exists())
+                    self.assertIn('VERSION="000.001.001"', (root / "etc/ark-release").read_text())
+                    self.assertIn("ARK_OS_MODE=1", (root / "etc/ark/ark.env").read_text())
+                finally:
+                    img.unlink()

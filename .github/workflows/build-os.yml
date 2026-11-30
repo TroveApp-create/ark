@@ -1,0 +1,40 @@
+name: Build Ark OS image
+
+on:
+  workflow_dispatch:
+    inputs:
+      lite:
+        description: "Lite image (no screen, hotspot only)"
+        type: boolean
+        default: false
+      country:
+        description: "Wi-Fi country code"
+        default: "US"
+  push:
+    tags: ["os-v*"]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # include history so the Pi can update itself with git
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y mtools xz-utils
+      - name: Build image
+        run: |
+          python3 os/build_image.py ${{ inputs.lite && '--lite' || '' }} --country "${{ inputs.country || 'US' }}"
+      - name: Upload image
+        uses: actions/upload-artifact@v4
+        with:
+          name: ark-os-${{ github.sha }}
+          path: |
+            os/build/*.img.xz
+            os/build/*.sha256
+          compression-level: 0     # already xz-compressed
+          retention-days: 30

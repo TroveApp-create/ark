@@ -15,6 +15,7 @@ from .drugs import DrugDB
 from .handbook import Handbook, build_index
 from .jobs import Jobs, catalog
 from .updater import Updater
+from . import system
 from .library import Library
 from .vault import Vault
 
@@ -126,6 +127,10 @@ class Handler(BaseHTTPRequestHandler):
         port = self.server.server_address[1]
         return f"http://{ip}" + ("" if port == 80 else f":{port}")
 
+    def is_local(self):
+        """True only for the browser on the Pi's own screen, never for Wi-Fi clients."""
+        return self.client_address[0] in ("127.0.0.1", "::1")
+
     def is_foreign_host(self):
         host = (self.headers.get("Host") or "").split(":")[0].lower()
         own_ip = self.connection.getsockname()[0]
@@ -134,6 +139,17 @@ class Handler(BaseHTTPRequestHandler):
     # ---- routing -------------------------------------------------------
     def do_POST(self):
         url = urlparse(self.path)
+        if url.path in ("/api/system/power", "/api/system/hotspot"):
+            if not (config.OS_MODE and self.is_local()):
+                return self.send_json({"error": "only from the Ark OS screen"}, 403)
+            try:
+                body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 2000)) or b"{}")
+            except ValueError:
+                return self.send_json({"error": "bad request"}, 400)
+            if url.path.endswith("power"):
+                return self.send_json({"ok": system.power(body.get("action"))})
+            err = system.set_hotspot(str(body.get("ssid", "")).strip(), str(body.get("password", "")))
+            return self.send_json({"ok": not err, "error": err}, 200 if not err else 400)
         if url.path == "/api/updates/run":
             self.app.updater.run_now()
             return self.send_json({"ok": True, "enabled": self.app.updater.state["enabled"]})
@@ -197,6 +213,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.drugs_api(route[5:], qs, q)
         if route == "vault":
             return self.send_json({**app.vault.summary(catalog()), "job": app.jobs.status()})
+        if route == "system":
+            return self.send_json({**system.status(), "local": self.is_local()})
         if route == "updates":
             return self.send_json({**app.updater.status(), "job": app.jobs.status()})
         if route == "vault/job":

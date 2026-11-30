@@ -1,5 +1,8 @@
 # ⛵ Ark — an offline library for when the internet is gone
 
+> **Ark OS 000.001.001** (test build): flash Ark straight onto a Raspberry Pi
+> SD card — see [Ark OS](#ark-os-test-build-000001001).
+
 Ark turns a Raspberry Pi into a self-contained knowledge server. It makes its
 own Wi-Fi network; any phone, tablet, or laptop that joins it gets a library
 with all of Wikipedia, survival and building manuals, medical references, and
@@ -104,6 +107,46 @@ system from the llama.cpp releases page and a model with
 `download_content.py --model small`, then set
 `ARK_LLM_COMMAND="path/to/llama-server -m data/models/model.gguf --port 8081"`
 before starting.
+
+## Ark OS (test build 000.001.001)
+
+Ark OS is a ready-to-flash Raspberry Pi image: write it to an SD card, power
+on, and the Pi **is** Ark. No setup, no internet needed.
+
+- **First boot** (a few minutes, reboots once): installs Ark from the card,
+  creates the `ark` user, starts the **"Ark Library"** Wi-Fi hotspot, and turns
+  on the display.
+- **With a screen** (TV, monitor, touchscreen): Ark fills the screen, with a top
+  bar showing the Ark OS version, clock, hotspot name, connected devices, free
+  storage and temperature, and a ⏻ menu to restart, shut down, or change the
+  hotspot name/password. Those controls only work on the Pi's own screen, never
+  from phones on the Wi-Fi.
+- **Without a screen**: phones and laptops join "Ark Library" and are sent to Ark.
+- **With internet** (Ethernet, or a USB Wi-Fi stick): it updates itself and
+  downloads the library (standard set) automatically.
+
+**Get the image:**
+
+1. **Build it on GitHub (easiest):** repo → **Actions** → **Build Ark OS
+   image** → **Run workflow**. After ~20–30 min, download `ark-os-….img.xz`
+   from the run's *Artifacts*.
+2. **Or build it yourself** on Linux/Mac (needs Python 3, `mtools`, `xz`):
+   ```bash
+   python3 os/build_image.py                         # desktop (with screen support)
+   python3 os/build_image.py --lite                  # headless, hotspot only
+   python3 os/build_image.py --ssid "Smith Family Ark" --wifi-password "longpassword" --country GB
+   ```
+
+**Flash it:** Raspberry Pi Imager → *Choose OS* → *Use custom* → pick the
+`.img.xz` → choose the SD card → **No** to "apply OS customisation settings".
+Use a 32 GB+ card for Ark alone, 128–256 GB+ for the library (or add a USB SSD).
+
+**Defaults:** login `ark` / `ark` (change it: `passwd`), Wi-Fi "Ark Library"
+(open unless you set a password), Ark at http://10.42.0.1 from any device.
+First-boot log: `ark/firstboot.log` on the SD card's boot partition.
+
+Works on Pi 5, Pi 4, Pi 400 and Zero 2 W (Zero: headless/lite recommended).
+This is a test build: please report anything that doesn't work.
 
 ## What to buy
 

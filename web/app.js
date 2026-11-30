@@ -402,6 +402,53 @@
     });
   }
 
+  // ---------- Ark OS system bar (only on the Raspberry Pi image) ----------
+  function osBar() {
+    getJSON("/api/system").then(function (sys) {
+      if (!sys.os_mode) return;
+      var bar = document.getElementById("osbar");
+      if (!bar) {
+        bar = document.createElement("div");
+        bar.id = "osbar";
+        document.body.classList.add("os");
+        document.body.insertBefore(bar, document.body.firstChild);
+        setInterval(function () { var c = document.getElementById("osclock"); if (c) c.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); }, 1000);
+        setInterval(osBar, 15000);
+      }
+      var used = sys.disk_total - sys.disk_free;
+      bar.innerHTML = '<span><b>⛵ Ark OS</b> <span class="v">' + esc(sys.version) + "</span></span>" +
+        '<span id="osclock">' + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + "</span>" +
+        "<span>" + (sys.hotspot ? "📶 " + esc(sys.hotspot) + " · " + sys.clients + (sys.clients === 1 ? " device" : " devices") : "📶 hotspot off") +
+        " · 💽 " + mb(sys.disk_free) + " free" + (sys.temp_c != null ? " · 🌡 " + sys.temp_c + "°C" : "") +
+        (sys.local ? ' <button id="power" title="Power">⏻</button>' : "") + "</span>";
+      var pw = document.getElementById("power");
+      if (pw) pw.onclick = powerMenu;
+    }).catch(function () {});
+  }
+  function powerMenu() {
+    var m = document.createElement("div");
+    m.className = "modal";
+    m.innerHTML = '<div class="box"><h2>Ark OS</h2>' +
+      '<p><button data-a="reboot">↻ Restart</button> <button data-a="shutdown">⏻ Shut down</button></p>' +
+      '<h3>Wi-Fi hotspot</h3><p class="meta">Phones and laptops join this network to use Ark.</p>' +
+      '<input id="hs-name" class="drugq" placeholder="Network name" maxlength="32">' +
+      '<input id="hs-pass" class="drugq" placeholder="Password (8+ characters, or empty for open)" maxlength="63">' +
+      '<p><button id="hs-save">Save hotspot</button> <button class="secondary" id="m-close">Close</button></p><p id="m-msg" class="meta"></p></div>';
+    document.body.appendChild(m);
+    m.querySelector("#m-close").onclick = function () { m.remove(); };
+    [].forEach.call(m.querySelectorAll("[data-a]"), function (b) {
+      b.onclick = function () {
+        if (!confirm(b.textContent + "?")) return;
+        postJSON("/api/system/power", { action: b.dataset.a }).then(function () { m.querySelector("#m-msg").textContent = "Okay — " + b.dataset.a + "…"; });
+      };
+    });
+    m.querySelector("#hs-save").onclick = function () {
+      postJSON("/api/system/hotspot", { ssid: m.querySelector("#hs-name").value, password: m.querySelector("#hs-pass").value })
+        .then(function (r) { m.querySelector("#m-msg").textContent = r.ok ? "Saved. Devices need to rejoin the new network." : r.error; });
+    };
+  }
+
+  osBar();
   getJSON("/api/status").then(function (s) {
     STATUS = s;
     document.getElementById("status").innerHTML = "· " + s.guides + " guides · " + s.books + " library books · AI " + (s.ai ? "on" : "off") +

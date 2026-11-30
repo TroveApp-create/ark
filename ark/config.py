@@ -49,3 +49,6 @@ AUTO_LIBRARY = _env("AUTO_LIBRARY", "essential")        # essential | standard |
 AUTO_DRUGS = _env("AUTO_DRUGS", "on")
 REPO = _env("REPO", "TroveApp-create/ark")
 GITHUB_TOKEN = _env("GITHUB_TOKEN", "")                 # only needed while the repo is private
+
+# Ark OS (the Raspberry Pi image): shows the system bar and power/hotspot controls.
+OS_MODE = _env("OS_MODE", "") == "1"

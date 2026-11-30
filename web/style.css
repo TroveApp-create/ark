@@ -56,3 +56,9 @@ figcaption { font-size:14px; color:var(--muted); margin-top:6px; }
 .result.missing { opacity:.75; border-style:dashed; }
 .job { background:var(--card); border:2px solid var(--accent); border-radius:12px; padding:10px 14px; margin:10px 0; }
 .job pre { white-space:pre-wrap; font-size:13px; margin:6px 0 0; max-height:200px; overflow:auto; }
+#osbar { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; background:#1d1d1b; color:#f2efe8; padding:6px 16px; font-size:15px; position:sticky; top:0; z-index:6; }
+#osbar .v { opacity:.7; font-size:13px; }
+#osbar button { padding:4px 12px; font-size:16px; margin-left:8px; }
+.modal { position:fixed; inset:0; background:#0008; display:flex; align-items:center; justify-content:center; z-index:20; }
+.modal .box { background:var(--card); color:var(--ink); border-radius:16px; padding:20px 24px; width:min(480px, 92vw); }
+body.os header { top:38px; }
