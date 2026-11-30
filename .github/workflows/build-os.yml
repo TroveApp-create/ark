@@ -34,7 +34,7 @@ jobs:
         with:
           name: ark-os-${{ github.sha }}
           path: |
-            os/build/*.img.xz
-            os/build/*.sha256
+            os/build/ark-os-*.img.xz
+            os/build/ark-os-*.sha256
           compression-level: 0     # already xz-compressed
           retention-days: 30
