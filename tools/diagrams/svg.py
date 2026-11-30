@@ -47,7 +47,7 @@ class SVG:
         style = " font-style='italic'" if italic else ""
         lines = str(s).split("\n")
         out = "".join(f"<tspan x='{x}' dy='{0 if i == 0 else size * 1.25}'>{escape(t)}</tspan>" for i, t in enumerate(lines))
-        return self.add(f"<text x='{x}' y='{y}' {FONT} font-size='{size}' font-weight='{weight}' text-anchor='{anchor}' fill='{fill}'{style}>{out}</text>")
+        return self.add(f"<text xml:space='preserve' x='{x}' y='{y}' {FONT} font-size='{size}' font-weight='{weight}' text-anchor='{anchor}' fill='{fill}'{style}>{out}</text>")
 
     def badge(self, x, y, n, fill=INK):
         self.circle(x, y, 15, fill=fill)
