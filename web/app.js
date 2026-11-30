@@ -22,6 +22,7 @@
     { id: "drugs", icon: "💊", name: T("Drug Reference"), desc: T("Official labels for thousands of medicines: doses, warnings, interactions"), href: "/drugs" },
     { id: "build", icon: "🔨", name: T("Build"), desc: T("Tools, framing a small home, roofs, cabins") },
     { id: "utilities", icon: "⚡", name: T("Power & Plumbing"), desc: T("Solar and electricity, water systems, plumbing") },
+    { id: "technology", icon: "📻", name: "Radios & Technology", desc: "How radio works, build radios and antennas, emergency communication" },
     { id: "hunting", icon: "🏹", name: T("Hunting & Defense"), desc: T("Spears, bows, slings, knives, bullet casting and reloading") },
     { id: "school", icon: "🎒", name: T("School"), desc: T("Math, English, science, and history lessons for kids"), href: "/school" },
     { id: "books", icon: "📖", name: T("Books"), desc: T("Stories and classics for every age, from picture books to adults"), href: "/books" },
