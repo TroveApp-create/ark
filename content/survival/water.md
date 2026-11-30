@@ -17,7 +17,7 @@ A person needs about **3–4 liters (1 gallon) per day** to drink in mild weathe
 
 Let muddy water settle, then pour off the top. Strain through a clean cloth, coffee filter, or several layers of t-shirt. Clear water makes every treatment below work better.
 
-## Step 2: Kill the germs (choose one)
+## Step 2: Purify the water — kill the germs (choose one)
 
 ### Boiling (most reliable)
 

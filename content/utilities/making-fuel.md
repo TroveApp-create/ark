@@ -19,7 +19,7 @@ When fuel deliveries stop, an engine is only useful if you can feed it. This gui
 
 **For a long emergency, a diesel generator is the most flexible:** it runs on diesel, heating oil, kerosene, biodiesel, and filtered heated vegetable oil. A small gasoline generator is easiest to convert to wood gas or biogas.
 
-## 1. Keep the fuel you have
+## 1. Store fuel so it stays good (gasoline, diesel, propane)
 
 Fuel stockpiles go bad, and bad fuel ruins engines.
 

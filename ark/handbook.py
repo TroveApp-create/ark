@@ -87,11 +87,39 @@ _STOP = set("a an and are as at be by can do does for from how i in is it me my 
             "should the to what when where which who why will with you your".split())
 
 
+def query_terms(q: str):
+    terms = [t.lower() for t in _FTS_TOKEN.findall(q)]
+    return [t for t in terms if t not in _STOP] or terms
+
+
 def to_fts_query(q: str) -> str:
     """Turn free text into a forgiving FTS5 query (OR of terms, prefix match)."""
-    terms = [t.lower() for t in _FTS_TOKEN.findall(q)]
-    keep = [t for t in terms if t not in _STOP] or terms
-    return " OR ".join(f'"{t}"*' for t in keep[:12])
+    return " OR ".join(f'"{t}"*' for t in query_terms(q)[:12])
+
+
+def _stem(w):
+    for suf in ("ing", "ed", "es", "s"):
+        if len(w) > len(suf) + 2 and w.endswith(suf):
+            return w[: -len(suf)]
+    return w
+
+
+def rerank(rows, q):
+    """BM25 finds candidates; prefer sections whose heading names the topic,
+    and text that contains the words together as a phrase."""
+    terms = [_stem(t) for t in query_terms(q)]
+    phrase = " ".join(query_terms(q))
+
+    def score(r):
+        heading = {_stem(w) for w in _FTS_TOKEN.findall(r["heading"].lower())}
+        title = {_stem(w) for w in _FTS_TOKEN.findall(r["title"].lower())}
+        body = r["body"].lower()
+        bonus = 3.0 * sum(t in heading for t in terms) + 1.0 * sum(t in title for t in terms)
+        if len(terms) > 1 and phrase in body:
+            bonus += 3.0
+        return r["score"] - bonus  # bm25 scores are negative: lower is better
+
+    return sorted(rows, key=score)
 
 
 class Handbook:
@@ -115,9 +143,10 @@ class Handbook:
             """SELECT slug, anchor, category, title, heading, body,
                       snippet(sections, 5, '<mark>', '</mark>', ' … ', 40) AS snip,
                       bm25(sections, 0, 0, 0, 6.0, 4.0, 1.0) AS score
-               FROM sections WHERE sections MATCH ? ORDER BY score LIMIT ?""",
-            (fq, limit),
+               FROM sections WHERE sections MATCH ? ORDER BY score LIMIT 30""",
+            (fq,),
         ).fetchall()
+        rows = rerank(rows, q)[:limit]
         return [
             dict(
                 source="handbook",
