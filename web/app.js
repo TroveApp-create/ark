@@ -7,7 +7,8 @@
 
   var SECTIONS = [
     { id: "survival", icon: "🔥", name: "Survival", desc: "Fire, shelter, water, food, knots, navigation" },
-    { id: "medical", icon: "🩹", name: "First Aid & Health", desc: "Bleeding, CPR, burns, illness, sanitation" },
+    { id: "medical", icon: "🩹", name: "First Aid & Health", desc: "Bleeding, CPR, burns, illness, sanitation, medicines" },
+    { id: "drugs", icon: "💊", name: "Drug Reference", desc: "Official labels for thousands of medicines: doses, warnings, interactions", href: "/drugs" },
     { id: "build", icon: "🔨", name: "Build", desc: "Tools, framing a small home, roofs, cabins" },
     { id: "utilities", icon: "⚡", name: "Power & Plumbing", desc: "Solar and electricity, water systems, plumbing" },
     { id: "hunting", icon: "🏹", name: "Hunting & Defense", desc: "Spears, bows, slings, knives, bullet casting and reloading" },
@@ -54,6 +55,8 @@
     if (p.indexOf("/school/") === 0) return showSubject(p.slice(8));
     if (p === "/library") return showLibrary();
     if (p === "/books") return showBooks();
+    if (p === "/drugs") return showDrugs();
+    if (p.indexOf("/drugs/") === 0) return showDrug(p.slice(7));
     if (p === "/software") return showSoftware();
     return showHome();
   }
@@ -87,8 +90,8 @@
     getJSON("/api/search?q=" + encodeURIComponent(q)).then(function (res) {
       var html = "";
       if (STATUS.ai) html += '<div id="ai"><button id="ask-btn">✨ Write me an answer from these sources</button></div>';
-      if (res.handbook.length) html += '<div class="src">Ark Handbook</div>' + res.handbook.map(resultHTML).join("");
       var groups = {};
+      res.handbook.forEach(function (r) { (groups[r.source_title] = groups[r.source_title] || []).push(r); });
       res.library.forEach(function (r) { (groups[r.source_title] = groups[r.source_title] || []).push(r); });
       Object.keys(groups).forEach(function (g) { html += '<div class="src">' + esc(g) + "</div>" + groups[g].map(resultHTML).join(""); });
       if (!res.handbook.length && !res.library.length) html += "<p>No matches. Try simpler or different words.</p>";
@@ -204,6 +207,73 @@
       var errs = Object.keys(res.errors || {});
       if (errs.length) html += '<p class="meta">Could not open: ' + esc(errs.join(", ")) + " (incomplete download?)</p>";
       view.innerHTML = html;
+    });
+  }
+
+  // ---------- Drug Reference ----------
+  var DRUG_NOTE = '<blockquote class="note">Official FDA label text. It is reference information, not a prescription: ' +
+    'check the dose for the person\'s age and weight, and get medical help whenever you can. See also ' +
+    '<a href="/guide/medical/medicines">Using Medicines Safely</a>.</blockquote>';
+  function drugLine(d) {
+    return esc(d.generic) + (d.brands.length ? ' <span class="meta">(' + esc(d.brands.slice(0, 4).join(", ")) + ")</span>" : "") +
+      ' <span class="meta">· ' + esc(d.route) + " · " + esc(d.type) + "</span>";
+  }
+  function debounce(fn, ms) { var t; return function () { var a = arguments; clearTimeout(t); t = setTimeout(function () { fn.apply(null, a); }, ms); }; }
+  function drugPicker(id, label, onPick) {
+    var box = document.getElementById(id);
+    box.innerHTML = '<input class="drugq" placeholder="' + label + '" autocomplete="off"><div class="picks"></div>';
+    var input = box.querySelector("input"), picks = box.querySelector(".picks");
+    input.oninput = debounce(function () {
+      var q = input.value.trim();
+      if (q.length < 2) { picks.innerHTML = ""; return; }
+      getJSON("/api/drugs/search?q=" + encodeURIComponent(q)).then(function (list) {
+        picks.innerHTML = list.length ? list.slice(0, 8).map(function (d, i) { return '<div class="result pick" data-i="' + i + '">' + drugLine(d) + "</div>"; }).join("") : '<p class="meta">No match.</p>';
+        [].forEach.call(picks.querySelectorAll(".pick"), function (el) {
+          el.onclick = function () { var d = list[+el.dataset.i]; input.value = d.generic + " · " + d.route; picks.innerHTML = ""; onPick(d); };
+        });
+      });
+    }, 200);
+  }
+  function showDrugs() {
+    document.title = "Drug Reference — Ark";
+    getJSON("/api/status").then(function (s) {
+      if (!s.drugs) { view.innerHTML = "<h1>💊 Drug Reference</h1><p>Not installed yet. On the Ark box run <code>scripts/drugs.py update</code> (needs internet once, see README).</p>"; return; }
+      view.innerHTML = "<h1>💊 Drug Reference</h1>" + DRUG_NOTE +
+        '<h2>Look up a medicine</h2><p class="meta">Type a generic or brand name (e.g. ibuprofen, Tylenol, amoxicillin) or what it treats.</p><div id="look"></div>' +
+        '<h2>Check two medicines together</h2><div id="ia"></div><div id="ib"></div><div id="ires"></div>';
+      drugPicker("look", "Medicine name or condition…", function (d) { go("/drugs/" + d.id); });
+      var A = null, B = null;
+      function check() {
+        if (!A || !B) return;
+        var out = document.getElementById("ires");
+        out.innerHTML = '<p class="meta">Checking labels…</p>';
+        getJSON("/api/drugs/interactions?a=" + A.id + "&b=" + B.id).then(function (r) {
+          function list(x, y, items) {
+            return "<h3>What the " + esc(x) + " label says about " + esc(y) + "</h3>" + (items.length ? items.map(function (m) {
+              return '<div class="result"><div class="meta">' + esc(m.section) + " · mentioned " + esc(m.via) + "</div>" + esc(m.text) + "</div>";
+            }).join("") : '<p class="meta">No mention found.</p>');
+          }
+          out.innerHTML = list(r.a.generic, r.b.generic, r.a_mentions_b) + list(r.b.generic, r.a.generic, r.b_mentions_a) +
+            '<blockquote class="note">“No mention found” does <b>not</b> prove two medicines are safe together. Labels often warn about a whole drug class ' +
+            "(for example “NSAIDs”, “blood thinners”, “MAO inhibitors”), so read each label's Drug interactions section too.</blockquote>";
+        });
+      }
+      drugPicker("ia", "First medicine…", function (d) { A = d; check(); });
+      drugPicker("ib", "Second medicine…", function (d) { B = d; check(); });
+    });
+  }
+  function showDrug(id) {
+    getJSON("/api/drugs/" + id).then(function (d) {
+      if (d.error) { view.innerHTML = "<p>Not found.</p>"; return; }
+      document.title = d.generic + " — Ark";
+      var open = { boxed_warning: 1, purpose: 1, indications_and_usage: 1, dosage_and_administration: 1, contraindications: 1, do_not_use: 1, warnings: 1 };
+      view.innerHTML = '<p><a href="/drugs">← Drug Reference</a></p><h1>' + esc(d.generic) + "</h1>" +
+        '<p class="meta">' + (d.brands.length ? "Brands: " + esc(d.brands.join(", ")) + "<br>" : "") + esc(d.route) + " · " + esc(d.type) +
+        (d.manufacturer ? " · label by " + esc(d.manufacturer) : "") + (d.effective ? " · label date " + esc(d.effective.slice(0, 4)) : "") + "</p>" +
+        DRUG_NOTE + d.sections.map(function (s) {
+          return '<details class="sec' + (s.key === "boxed_warning" ? " boxed" : "") + '"' + (open[s.key] ? " open" : "") + "><summary>" + esc(s.label) +
+            '</summary><div class="labeltext">' + esc(s.text) + "</div></details>";
+        }).join("");
     });
   }
 

@@ -11,6 +11,8 @@ a school curriculum for kids. No internet, no app to install, no accounts.
 - **Hunting & Defense** (included): spears, fishing gigs, throwing sticks,
   slings, atlatls, bows and arrows, knives from scrap steel, casting lead
   bullets, and reloading ammunition with stored powder and primers.
+- **Drug Reference**: doses, warnings, and interactions for thousands of
+  medicines, plus a plain-language guide to using medicines without a doctor.
 - **Books**: ~70 public-domain books on shelves from picture books (ages 3–7)
   to chapter books, teen adventure, adult classics, and nonfiction, plus
   archive.org field manuals. Read in the browser or save the EPUB to a phone.
@@ -113,6 +115,20 @@ with the library copied (`rsync -a /opt/ark/data/ /media/backup/`).
 6. Optional: `sudo /opt/ark/scripts/setup_usb_gadget.sh` lets a computer reach
    Ark through a single USB cable (best on a Pi Zero 2 W; a Pi 4/5 may not get
    enough power from a laptop port).
+
+## Drug Reference
+
+Official label text for thousands of medicines: what each is for, dosing for
+adults and children, warnings, side effects, overdose, storage, and an
+interaction checker that also catches class warnings ("NSAIDs", "blood
+thinners", "opioids"). Built from the FDA's public-domain label data, one
+current label per medicine:
+
+```bash
+sudo -u ark /opt/ark/venv/bin/python /opt/ark/scripts/drugs.py update --clean   # ~1.5 GB download → ~300 MB
+```
+
+Re-run it now and then while you have internet to pick up new labels.
 
 ## Books & Software Vault
 

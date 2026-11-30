@@ -48,6 +48,36 @@ def make_vault(root):
     ]}))
 
 
+def make_fda_labels(raw_dir):
+    """A miniature openFDA drug-label export in the real file format."""
+    import zipfile
+    def lab(generic, brand, ptype, eff, **sections):
+        return dict(effective_time=eff, openfda=dict(generic_name=[generic.upper()], brand_name=[brand],
+                    product_type=[ptype], route=["ORAL"], manufacturer_name=["Acme"]),
+                    **{k: [v] for k, v in sections.items()})
+    results = [
+        lab("ibuprofen", "Advil", "HUMAN OTC DRUG", "20200101", purpose="Pain reliever/fever reducer",
+            warnings="Stomach bleeding warning: this product contains an NSAID. Do not take with aspirin."),
+        lab("ibuprofen", "Motrin", "HUMAN OTC DRUG", "20240101", purpose="Pain reliever/fever reducer",
+            dosage_and_administration="Adults: take 1 tablet every 4 to 6 hours.",
+            warnings="Stomach bleeding warning: this product contains an NSAID."),
+        lab("warfarin sodium", "Coumadin", "HUMAN PRESCRIPTION DRUG", "20230501",
+            boxed_warning="WARNING: BLEEDING RISK. Warfarin can cause major or fatal bleeding.",
+            indications_and_usage="Prophylaxis and treatment of venous thrombosis.",
+            drug_interactions="7 DRUG INTERACTIONS Concomitant use of NSAIDs, including ibuprofen, increases the risk of bleeding. Monitor INR closely."),
+        lab("naproxen sodium", "Aleve", "HUMAN OTC DRUG", "20230101", purpose="Pain reliever/fever reducer"),
+        lab("amoxicillin", "Amoxil", "HUMAN PRESCRIPTION DRUG", "20220101",
+            indications_and_usage="Infections of the ear, nose, and throat caused by susceptible bacteria.",
+            dosage_and_administration="Children: 25 mg/kg/day in divided doses every 12 hours."),
+        lab("dog wormer", "PetCare", "VETERINARY", "20220101", purpose="Dewormer"),
+        {"effective_time": "20220101", "purpose": ["no openfda block, skipped"]},
+    ]
+    raw_dir.mkdir(parents=True)
+    body = json.dumps({"meta": {"results": {"total": len(results)}}, "results": results}, indent=1)
+    with zipfile.ZipFile(raw_dir / "drug-label-0001-of-0001.json.zip", "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("drug-label-0001-of-0001.json", body)
+
+
 class ArkTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -59,6 +89,9 @@ class ArkTest(unittest.TestCase):
         (data / "zim" / "broken_2026-01.zim").write_bytes(b"not a zim")  # partial download
         cls.vault_dir = data / "vault"
         make_vault(cls.vault_dir)
+        make_fda_labels(data / "drugs-raw")
+        subprocess.run([sys.executable, str(ROOT / "scripts" / "drugs.py"), "build"], check=True,
+                       env=dict(os.environ, ARK_DATA_DIR=str(data)), capture_output=True)
         cls.port, llm_port = free_port(), free_port()
         env = dict(os.environ, ARK_DATA_DIR=str(data), ARK_PORT=str(cls.port), ARK_HOST="127.0.0.1",
                    ARK_LLM_URL=f"http://127.0.0.1:{llm_port}",
@@ -181,6 +214,39 @@ class ArkTest(unittest.TestCase):
         self.assertIn("/guide/hunting/bullets-casting-and-reloading", r["handbook"][0]["url"])
         r = self.json("/api/search?q=how+to+make+a+spear")
         self.assertIn("/guide/hunting/handmade-weapons", r["handbook"][0]["url"])
+
+    def test_drug_reference_dedupes_and_merges_brands(self):
+        found = self.json("/api/drugs/search?q=motrin")
+        self.assertEqual(len(found), 1)
+        d = found[0]
+        self.assertEqual((d["generic"], d["brands"], d["type"]), ("Ibuprofen", ["Advil", "Motrin"], "Over the counter"))
+        full = self.json(f"/api/drugs/{d['id']}")
+        keys = [s["key"] for s in full["sections"]]
+        self.assertIn("dosage_and_administration", keys)  # the newer (2024) label was kept
+        self.assertEqual([x["generic"] for x in self.json("/api/drugs/search?q=dog+wormer")], [])
+
+    def test_drug_search_by_condition_and_boxed_warning_first(self):
+        amox = self.json("/api/drugs/search?q=ear+infection")
+        self.assertEqual(amox[0]["generic"], "Amoxicillin")
+        warf = self.json("/api/drugs/search?q=coumadin")[0]
+        self.assertEqual(self.json(f"/api/drugs/{warf['id']}")["sections"][0]["key"], "boxed_warning")
+
+    def test_drug_interactions(self):
+        ibu = self.json("/api/drugs/search?q=ibuprofen")[0]["id"]
+        warf = self.json("/api/drugs/search?q=warfarin")[0]["id"]
+        r = self.json(f"/api/drugs/interactions?a={warf}&b={ibu}")
+        self.assertTrue(any("bleeding" in m["text"] for m in r["a_mentions_b"]))
+        self.assertEqual(r["b_mentions_a"], [])
+        # naproxen isn't named in the warfarin label, but "NSAIDs" is: still flagged
+        nap = self.json("/api/drugs/search?q=naproxen")[0]["id"]
+        r = self.json(f"/api/drugs/interactions?a={warf}&b={nap}")
+        self.assertEqual(r["a_mentions_b"][0]["via"], "as one of the NSAIDs")
+
+    def test_drugs_in_unified_search(self):
+        r = self.json("/api/search?q=tylenol+or+advil")
+        self.assertTrue(any(x["source"] == "drugs" and x["title"].startswith("Ibuprofen") for x in r["handbook"]))
+        r = self.json("/api/search?q=child+fever+medicine+dose")
+        self.assertTrue(any(x["url"].startswith("/guide/medical/medicines") for x in r["handbook"]))
 
     def test_ai_starts_on_demand_streams_and_stops_when_idle(self):
         status, _, body = self.get("/api/ask?q=how+to+purify+water")

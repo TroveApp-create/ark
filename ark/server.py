@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from . import ai, config
+from .drugs import DrugDB
 from .handbook import Handbook, build_index
 from .library import Library
 from .vault import Vault
@@ -46,13 +47,14 @@ class App:
         self.handbook = Handbook()
         self.library = Library()
         self.vault = Vault()
+        self.drugs = DrugDB()
         self.cache = LRU()
         self.model = ai.ModelManager()
 
     def search(self, q):
         def run():
             t0 = time.monotonic()
-            hb = self.handbook.search(q, limit=8) + self.vault.search(q)
+            hb = self.handbook.search(q, limit=8) + self.drugs.as_results(q) + self.vault.search(q)
             lib, timed_out = self.library.search(q)
             return dict(query=q, handbook=hb, library=lib, timed_out=timed_out,
                         ms=round((time.monotonic() - t0) * 1000))
@@ -154,6 +156,8 @@ class Handler(BaseHTTPRequestHandler):
         if route.startswith("guide/"):
             g = app.handbook.get_guide(route[6:])
             return self.send_json(g) if g else self.send_json({"error": "not found"}, 404)
+        if route.startswith("drugs"):
+            return self.drugs_api(route[5:], qs, q)
         if route == "vault":
             return self.send_json(app.vault.summary())
         if route == "library":
@@ -161,7 +165,25 @@ class Handler(BaseHTTPRequestHandler):
         if route == "status":
             return self.send_json({"ai": app.model.enabled, "ai_loaded": ai.available(), "books": len(app.library.books),
                                    "guides": len(app.handbook.list_guides()),
-                                   "vault": len(app.vault.items)})
+                                   "vault": len(app.vault.items),
+                                   "drugs": app.drugs.available})
+        return self.send_json({"error": "unknown endpoint"}, 404)
+
+    def drugs_api(self, rest, qs, q):
+        db = self.app.drugs
+        if not db.available:
+            return self.send_json({"error": "Drug Reference not installed. Run scripts/drugs.py update"}, 404)
+        if rest == "/search":
+            return self.send_json(db.search(q, limit=30))
+        if rest == "/interactions":
+            try:
+                res = db.interactions(int(qs["a"][0]), int(qs["b"][0]))
+            except (KeyError, ValueError):
+                res = None
+            return self.send_json(res) if res else self.send_json({"error": "pick two drugs"}, 400)
+        if rest[1:].isdigit():
+            d = db.get(int(rest[1:]))
+            return self.send_json(d) if d else self.send_json({"error": "not found"}, 404)
         return self.send_json({"error": "unknown endpoint"}, 404)
 
     def ask(self, q):
@@ -260,7 +282,7 @@ class Handler(BaseHTTPRequestHandler):
                 left -= len(chunk)
 
     def static(self, path):
-        if path == "/" or path.startswith(("/guide/", "/school", "/section/", "/library", "/books", "/software")):
+        if path == "/" or path.startswith(("/guide/", "/school", "/section/", "/library", "/books", "/software", "/drugs")):
             path = "/index.html"  # single-page app routes
         target = (config.WEB_DIR / path.lstrip("/")).resolve()
         if not str(target).startswith(str(config.WEB_DIR.resolve())) or not target.is_file():
