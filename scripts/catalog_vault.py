@@ -143,6 +143,15 @@ SOFTWARE = [
     dict(id="arduino-ide", title="Arduino IDE (program microcontrollers)", category="Everyday software",
          platform="Windows", source=dict(github="arduino/arduino-ide", asset=r"Windows_64bit\.msi$"),
          notes="For building sensors, pumps, solar controllers with Arduino boards."),
+    # ---- run Ark on a laptop with no internet ----
+    dict(id="python-win", title="Python 3 for Windows (needed to run Ark on a laptop)", category="Run Ark on a laptop",
+         platform="Windows", essential=True,
+         source=dict(chain="https://www.python.org/ftp/python/", steps=[r"^3\.13\.\d+/$", r"^python-3\.13\.\d+-amd64\.exe$"]),
+         notes="Tick 'Add python.exe to PATH' when installing, then double-click start.bat in the Ark folder."),
+    dict(id="python-mac", title="Python 3 for Mac", category="Run Ark on a laptop", platform="macOS",
+         essential=True,
+         source=dict(chain="https://www.python.org/ftp/python/", steps=[r"^3\.13\.\d+/$", r"^python-3\.13\.\d+-macos11\.pkg$"]),
+         notes="Install, then double-click start.command in the Ark folder (right-click → Open the first time)."),
     # ---- Android ----
     dict(id="fdroid", title="F-Droid (free app store)", category="Android apps", platform="Android",
          essential=True, source=dict(url="https://f-droid.org/F-Droid.apk", filename="F-Droid.apk"),

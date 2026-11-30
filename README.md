@@ -26,6 +26,48 @@ a school curriculum for kids. No internet, no app to install, no accounts.
 - **Search everything at once** in well under 2 seconds, with an optional
   **AI helper** that writes an answer from what was found and cites the sources.
 
+## Run it on a laptop (Windows, Mac, Linux)
+
+Ark runs the same on a laptop as on the Pi; it just uses the laptop's own
+screen instead of a Wi-Fi hotspot.
+
+1. **Get Ark:** download the zip (GitHub → Code → Download ZIP, or the
+   `ark-laptop.zip` release) and unzip it anywhere, e.g. your Documents folder.
+2. **Install Python 3** if the laptop doesn't have it: python.org, or the
+   installer saved in the Software Vault. On Windows, tick **"Add python.exe
+   to PATH"**.
+3. **Start it:**
+   - **Windows:** double-click `start.bat`
+   - **Mac:** double-click `start.command` (first time: right-click → Open, because it's unsigned)
+   - **Linux:** run `./start.sh`
+
+   Your browser opens Ark at http://localhost:8000. Keep the black window open
+   while you use it; close it to stop Ark.
+4. **Add the library and vault** (needs internet), from a terminal in the Ark folder:
+   ```bash
+   python3 scripts/download_content.py --profile essential   # Windows: py scripts\download_content.py ...
+   python3 scripts/vault.py books
+   python3 scripts/vault.py software --set essential
+   ```
+   Or **copy them from the Pi**: copy the Pi's `/opt/ark/data` folder into
+   the Ark folder as `data` — or keep it on an external drive and start with
+   `ARK_DATA_DIR=/path/to/data` (Windows: `set ARK_DATA_DIR=E:\data` before `start.bat`).
+
+**No internet at all?** The first start needs the `libzim` package. The
+`ark-laptop.zip` release includes it in a `wheels/` folder for Windows, Mac
+and Linux, so setup works completely offline (run `scripts/save_wheels.sh` to
+refresh it). Without it, everything except the Wikipedia library still works.
+
+**Share from the laptop:** start with `ARK_HOST=0.0.0.0` (Windows:
+`set ARK_HOST=0.0.0.0`) and other devices on the same network can open
+`http://<laptop's IP>:8000`.
+
+**AI helper on a laptop (optional):** download a `llama-server` build for your
+system from the llama.cpp releases page and a model with
+`download_content.py --model small`, then set
+`ARK_LLM_COMMAND="path/to/llama-server -m data/models/model.gguf --port 8081"`
+before starting.
+
 ## What to buy
 
 | Part | Recommended | Notes |

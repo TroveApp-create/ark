@@ -3,6 +3,7 @@ import json
 import mimetypes
 import re
 import sys
+import threading
 import time
 from collections import OrderedDict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -159,7 +160,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"books": app.library.list(), "errors": app.library.errors})
         if route == "status":
             return self.send_json({"ai": app.model.enabled, "ai_loaded": ai.available(), "books": len(app.library.books),
-                                   "guides": len(app.handbook.list_guides())})
+                                   "guides": len(app.handbook.list_guides()),
+                                   "vault": len(app.vault.items)})
         return self.send_json({"error": "unknown endpoint"}, 404)
 
     def ask(self, q):
@@ -275,6 +277,7 @@ def main():
     p.add_argument("--host", default=config.HOST)
     p.add_argument("--port", type=int, default=config.PORT)
     p.add_argument("--reindex", action="store_true", help="rebuild the Handbook index first")
+    p.add_argument("--open", action="store_true", help="open Ark in the web browser once it is running")
     a = p.parse_args()
     if a.reindex:
         print("Indexed %d guides, %d sections" % build_index())
@@ -286,8 +289,15 @@ def main():
         print(f"  ! skipped {name}: {err}")
     srv = ThreadingHTTPServer((a.host, a.port), Handler)
     srv.daemon_threads = True
-    print(f"Serving on http://{a.host}:{a.port}")
-    srv.serve_forever()
+    url = f"http://{'localhost' if a.host in ('0.0.0.0', '127.0.0.1') else a.host}:{a.port}"
+    print(f"Ark is running: open {url}  (close this window or press Ctrl+C to stop)")
+    if a.open:
+        import webbrowser
+        threading.Timer(0.5, webbrowser.open, [url]).start()
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
 
 
 if __name__ == "__main__":

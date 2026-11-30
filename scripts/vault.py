@@ -154,14 +154,18 @@ def resolve(src):
                 name = parts[1].lstrip("*")
                 return [(base + name, name, {"sha256": parts[0]})]
         return []
-    if "chain" in src:  # walk directory listings, picking the newest match at each level
-        url = src["chain"]
-        for step in src["steps"]:
-            cands = [h for h in links(url) if re.search(step, h)]
-            if not cands:
-                return []
-            url = urllib.parse.urljoin(url, max(cands, key=version_key))
-        return [(url, url.rstrip("/").rsplit("/", 1)[-1], None)]
+    if "chain" in src:  # walk directory listings, newest match first, backing off if a level is empty
+        def walk(url, steps):
+            if not steps:
+                return url
+            cands = sorted({h for h in links(url) if re.search(steps[0], h)}, key=version_key, reverse=True)
+            for c in cands[:5]:
+                found = walk(urllib.parse.urljoin(url, c), steps[1:])
+                if found:
+                    return found
+            return None
+        url = walk(src["chain"], src["steps"])
+        return [(url, url.rstrip("/").rsplit("/", 1)[-1], None)] if url else []
     raise ValueError(f"unknown source {src}")
 
 
