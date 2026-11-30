@@ -4,6 +4,8 @@ When fuel deliveries stop, an engine is only useful if you can feed it. This gui
 
 > **Warning:** Every fuel here is flammable and several are poisonous. Work outdoors, far from buildings, with no flames or sparks nearby, and keep a fire extinguisher and water at hand. **Wood gas and biogas can kill** — wood gas is about 20% carbon monoxide, biogas contains hydrogen sulfide, and both explode when mixed with air in a closed space. Never run an engine or fuel maker indoors or in a garage. Check your local laws: distilling ethanol, for example, needs a (free) fuel-alcohol permit in the US.
 
+To make real gasoline and diesel from waste plastic, used oil or crude, and to clean and revive stored fuel, see *Making Gasoline and Diesel*.
+
 ## Which fuel for which engine
 
 | Fuel | Gasoline engine | Diesel engine | Difficulty |
