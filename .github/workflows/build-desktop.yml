@@ -13,9 +13,9 @@ jobs:
         include:
           - os: windows-latest
             label: windows
-          - os: macos-latest        # Apple Silicon (M1/M2/M3/M4)
+          - os: macos-14            # Apple Silicon (M1/M2/M3/M4)
             label: mac-apple-silicon
-          - os: macos-13            # Intel Macs
+          - os: macos-15-intel      # Intel Macs
             label: mac-intel
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
