@@ -5,6 +5,9 @@ on:
   push:
     tags: ["v*"]
 
+permissions:
+  contents: write     # lets the build save the app to a download-<platform> branch
+
 jobs:
   build:
     strategy:
@@ -46,3 +49,15 @@ jobs:
           name: ark-${{ matrix.label }}
           path: out/*
           retention-days: 30
+      - name: Save the app to a download branch (direct download link)
+        shell: bash
+        run: |
+          BR="download-${{ matrix.label }}"
+          cd out
+          git init -q -b "$BR"
+          git config user.name "ark-build"
+          git config user.email "ark-build@users.noreply.github.com"
+          printf "Ark desktop app (%s), built from %s.\nDownload the file in this branch.\n" "${{ matrix.label }}" "${GITHUB_SHA::7}" > README.txt
+          git add -A
+          git commit -qm "Ark ${{ matrix.label }} build from ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$BR"
