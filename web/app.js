@@ -1,0 +1,209 @@
+// Ark front end: search, AI answers, Handbook reader, School, Library.
+(function () {
+  var view = document.getElementById("view");
+  var qInput = document.getElementById("q");
+  var STATUS = { ai: false, books: 0 };
+  var GUIDES = null;
+
+  var SECTIONS = [
+    { id: "survival", icon: "🔥", name: "Survival", desc: "Fire, shelter, water, food, knots, navigation" },
+    { id: "medical", icon: "🩹", name: "First Aid & Health", desc: "Bleeding, CPR, burns, illness, sanitation" },
+    { id: "build", icon: "🔨", name: "Build", desc: "Tools, framing a small home, roofs, cabins" },
+    { id: "utilities", icon: "⚡", name: "Power & Plumbing", desc: "Solar and electricity, water systems, plumbing" },
+    { id: "school", icon: "🎒", name: "School", desc: "Math, English, science, and history lessons for kids", href: "/school" },
+    { id: "library", icon: "📚", name: "Library", desc: "Wikipedia and the full offline reference shelf", href: "/library" }
+  ];
+  var SUBJECTS = [
+    { id: "math", icon: "➗", name: "Math" },
+    { id: "english", icon: "📖", name: "English" },
+    { id: "science", icon: "🔬", name: "Science" },
+    { id: "history", icon: "🏛️", name: "History" }
+  ];
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function getJSON(url) { return fetch(url).then(function (r) { return r.json(); }); }
+  function guides() { return GUIDES ? Promise.resolve(GUIDES) : getJSON("/api/guides").then(function (g) { return (GUIDES = g); }); }
+
+  function go(url, replace) {
+    history[replace ? "replaceState" : "pushState"]({}, "", url);
+    route();
+  }
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest("a");
+    if (!a || a.target || e.metaKey || e.ctrlKey) return;
+    var href = a.getAttribute("href");
+    if (href && href[0] === "/" && !/^\/(zim|api)\//.test(href)) { e.preventDefault(); go(href); }
+  });
+  window.addEventListener("popstate", route);
+  document.getElementById("search-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var q = qInput.value.trim();
+    if (q) go("/?q=" + encodeURIComponent(q));
+  });
+
+  function route() {
+    var p = location.pathname, q = new URLSearchParams(location.search).get("q");
+    window.scrollTo(0, 0);
+    if (q) { qInput.value = q; return search(q); }
+    if (p.indexOf("/guide/") === 0) return showGuide(decodeURIComponent(p.slice(7)));
+    if (p.indexOf("/section/") === 0) return showSection(p.slice(9));
+    if (p === "/school") return showSchool();
+    if (p.indexOf("/school/") === 0) return showSubject(p.slice(8));
+    if (p === "/library") return showLibrary();
+    return showHome();
+  }
+
+  // ---------- Home ----------
+  function showHome() {
+    document.title = "Ark — Offline Library";
+    view.innerHTML = "<h1>What do you need to know?</h1>" +
+      '<p class="meta">Search above, or pick a section. Everything works without internet.</p>' +
+      '<div class="grid">' + SECTIONS.map(function (s) {
+        return '<a class="tile" href="' + (s.href || "/section/" + s.id) + '"><span class="icon">' + s.icon +
+          "</span><b>" + s.name + "</b><small>" + s.desc + "</small></a>";
+      }).join("") + "</div>" +
+      "<h2>Start here in an emergency</h2><div class=\"grid\">" +
+      [["medical/first-aid", "🩸", "Stop bleeding, CPR, shock"],
+       ["survival/water", "💧", "Find and purify water"],
+       ["survival/fire", "🔥", "Start a fire"],
+       ["survival/shelter", "⛺", "Build a shelter, pitch a tent"]].map(function (x) {
+        return '<a class="tile" href="/guide/' + x[0] + '"><span class="icon">' + x[1] + "</span><b>" + x[2] + "</b></a>";
+      }).join("") + "</div>";
+  }
+
+  // ---------- Search ----------
+  function resultHTML(r) {
+    return '<div class="result"><a class="t" href="' + esc(r.url) + '">' + esc(r.title) + "</a>" +
+      (r.snippet ? '<div class="s">' + r.snippet + "</div>" : "") + "</div>";
+  }
+  function search(q) {
+    document.title = q + " — Ark";
+    view.innerHTML = '<p class="meta">Searching…</p>';
+    getJSON("/api/search?q=" + encodeURIComponent(q)).then(function (res) {
+      var html = "";
+      if (STATUS.ai) html += '<div id="ai"><button id="ask-btn">✨ Write me an answer from these sources</button></div>';
+      if (res.handbook.length) html += '<div class="src">Ark Handbook</div>' + res.handbook.map(resultHTML).join("");
+      var groups = {};
+      res.library.forEach(function (r) { (groups[r.source_title] = groups[r.source_title] || []).push(r); });
+      Object.keys(groups).forEach(function (g) { html += '<div class="src">' + esc(g) + "</div>" + groups[g].map(resultHTML).join(""); });
+      if (!res.handbook.length && !res.library.length) html += "<p>No matches. Try simpler or different words.</p>";
+      html += '<p class="meta">' + (res.handbook.length + res.library.length) + " results in " + res.ms + " ms" +
+        (res.timed_out.length ? " · skipped slow sources: " + esc(res.timed_out.join(", ")) : "") + "</p>";
+      view.innerHTML = html;
+      var btn = document.getElementById("ask-btn");
+      if (btn) btn.onclick = function () { ask(q); };
+    }).catch(function () { view.innerHTML = "<p>Search failed. Is the Ark server running?</p>"; });
+  }
+  function ask(q) {
+    var box = document.getElementById("ai");
+    box.innerHTML = '<div class="answer"><div class="label">AI answer (check the sources below; the AI can make mistakes)</div><span id="ans">Thinking…</span></div>';
+    var ans = document.getElementById("ans"), first = true;
+    var es = new EventSource("/api/ask?q=" + encodeURIComponent(q));
+    es.addEventListener("status", function (e) { ans.textContent = JSON.parse(e.data); });
+    es.addEventListener("token", function (e) { if (first) { ans.textContent = ""; first = false; } ans.textContent += JSON.parse(e.data); });
+    es.addEventListener("done", function () { es.close(); });
+    es.addEventListener("error", function (e) { es.close(); if (e.data) ans.textContent = JSON.parse(e.data); else if (first) ans.textContent = "The AI helper is not responding."; });
+  }
+
+  // ---------- Handbook ----------
+  function guideList(list) {
+    return '<div class="grid">' + list.map(function (g) {
+      return '<a class="tile" href="/guide/' + g.slug + '"><b>' + esc(g.title) + "</b><small>" + esc(g.summary || "") + "</small></a>";
+    }).join("") + "</div>";
+  }
+  function showSection(id) {
+    var s = SECTIONS.filter(function (x) { return x.id === id; })[0] || { name: id, icon: "" };
+    guides().then(function (all) {
+      document.title = s.name + " — Ark";
+      view.innerHTML = "<h1>" + s.icon + " " + esc(s.name) + "</h1>" + guideList(all.filter(function (g) { return g.category === id; })) +
+        '<p class="meta">Need more? Search above to look through Wikipedia, WikiHow, iFixit, and the rest of the library.</p>';
+    });
+  }
+  function showGuide(slug) {
+    getJSON("/api/guide/" + slug).then(function (g) {
+      if (g.error) { view.innerHTML = "<p>Guide not found.</p>"; return; }
+      document.title = g.title + " — Ark";
+      var back = g.category === "school" ? "/school/" + slug.split("/")[1] : "/section/" + g.category;
+      view.innerHTML = '<p><a href="' + back + '">← Back</a> · <a href="#" onclick="print();return false">Print</a></p><article class="guide">' + renderMarkdown(g.body) + "</article>";
+      if (location.hash) { var el = document.getElementById(location.hash.slice(1)); if (el) el.scrollIntoView(); }
+    });
+  }
+
+  // ---------- School ----------
+  function showSchool() {
+    document.title = "School — Ark";
+    view.innerHTML = "<h1>🎒 School</h1><p class=\"meta\">Lessons go in order, from youngest to oldest. Each one has practice questions with answers.</p>" +
+      '<div class="grid">' + SUBJECTS.map(function (s) {
+        return '<a class="tile" href="/school/' + s.id + '"><span class="icon">' + s.icon + "</span><b>" + s.name + "</b></a>";
+      }).join("") + '<a class="tile" href="/school/practice"><span class="icon">🧮</span><b>Math Practice</b><small>Endless practice problems</small></a></div>' +
+      '<p class="meta">More: search for PhET (science simulations), Wikibooks (free textbooks), and Simple English Wikipedia in the <a href="/library">Library</a>.</p>';
+  }
+  function showSubject(id) {
+    if (id === "practice") return showPractice();
+    var s = SUBJECTS.filter(function (x) { return x.id === id; })[0];
+    guides().then(function (all) {
+      document.title = s.name + " — Ark";
+      view.innerHTML = '<p><a href="/school">← School</a></p><h1>' + s.icon + " " + s.name + "</h1>" +
+        guideList(all.filter(function (g) { return g.slug.indexOf("school/" + id + "/") === 0; }));
+    });
+  }
+  function showPractice() {
+    document.title = "Math Practice — Ark";
+    var ops = { "+": "Add", "−": "Subtract", "×": "Multiply", "÷": "Divide" }, levels = ["Easy", "Medium", "Hard"];
+    var st = { op: "+", level: 0, streak: 0, right: 0, total: 0, a: 0, b: 0, ans: 0 };
+    function rnd(n) { return Math.floor(Math.random() * (n + 1)); }
+    function next() {
+      var max = [10, 20, 100][st.level], tmax = [5, 10, 12][st.level];
+      if (st.op === "+") { st.a = rnd(max); st.b = rnd(max); st.ans = st.a + st.b; }
+      if (st.op === "−") { st.a = rnd(max); st.b = rnd(st.a); st.ans = st.a - st.b; }
+      if (st.op === "×") { st.a = rnd(tmax); st.b = rnd(tmax); st.ans = st.a * st.b; }
+      if (st.op === "÷") { st.b = 1 + rnd(tmax - 1); st.ans = rnd(tmax); st.a = st.ans * st.b; }
+      draw();
+    }
+    function chips(obj, key) {
+      return '<div class="chips">' + Object.keys(obj).map(function (k) {
+        var val = Array.isArray(obj) ? +k : k;
+        return '<button data-' + key + '="' + k + '" class="' + (st[key] === val ? "on" : "") + '">' + obj[k] + "</button>";
+      }).join("") + "</div>";
+    }
+    function draw(fb) {
+      view.innerHTML = '<p><a href="/school">← School</a></p><div class="practice"><h1>🧮 Math Practice</h1>' +
+        chips(ops, "op") + chips(levels, "level") +
+        '<div class="problem">' + st.a + " " + st.op + " " + st.b + " = ?</div>" +
+        '<form id="pf"><input id="pa" inputmode="numeric" autocomplete="off" aria-label="Your answer"> <button>Check</button></form>' +
+        '<div class="fb">' + (fb || "") + '</div><p class="meta">Score: ' + st.right + " / " + st.total + " · Streak: " + st.streak + "</p></div>";
+      var input = document.getElementById("pa"); input.focus();
+      document.getElementById("pf").onsubmit = function (e) {
+        e.preventDefault();
+        if (input.value.trim() === "") return;
+        st.total++;
+        if (+input.value === st.ans) { st.right++; st.streak++; next(); document.querySelector(".fb").textContent = "✅ Correct!" + (st.streak % 5 === 0 ? " 🌟 " + st.streak + " in a row!" : ""); }
+        else { st.streak = 0; draw("❌ Not quite. " + st.a + " " + st.op + " " + st.b + " = " + st.ans + ". Try the next one!"); setTimeout(next, 2200); }
+      };
+      [].forEach.call(view.querySelectorAll("[data-op],[data-level]"), function (b) {
+        b.onclick = function () { if (b.dataset.op) st.op = b.dataset.op; else st.level = +b.dataset.level; next(); };
+      });
+    }
+    next();
+  }
+
+  // ---------- Library ----------
+  function showLibrary() {
+    document.title = "Library — Ark";
+    getJSON("/api/library").then(function (res) {
+      var html = "<h1>📚 Library</h1>";
+      if (!res.books.length) html += "<p>No library files installed yet. Run <code>scripts/download_content.py</code> to add Wikipedia and the rest (see README).</p>";
+      else html += '<div class="grid">' + res.books.map(function (b) {
+        return '<a class="tile" href="' + b.url + '"><b>' + esc(b.title) + "</b><small>" + esc(b.description) + "</small></a>";
+      }).join("") + "</div>";
+      var errs = Object.keys(res.errors || {});
+      if (errs.length) html += '<p class="meta">Could not open: ' + esc(errs.join(", ")) + " (incomplete download?)</p>";
+      view.innerHTML = html;
+    });
+  }
+
+  getJSON("/api/status").then(function (s) {
+    STATUS = s;
+    document.getElementById("status").textContent = "· " + s.guides + " guides · " + s.books + " library books · AI " + (s.ai ? "on" : "off");
+  }).catch(function () {}).then(route);
+})();

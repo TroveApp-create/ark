@@ -1,0 +1,120 @@
+# ⛵ Ark — an offline library for when the internet is gone
+
+Ark turns a Raspberry Pi into a self-contained knowledge server. It makes its
+own Wi-Fi network; any phone, tablet, or laptop that joins it gets a library
+with all of Wikipedia, survival and building manuals, medical references, and
+a school curriculum for kids. No internet, no app to install, no accounts.
+
+- **Ark Handbook** (included): hands-on guides for fire, shelter and tents,
+  water, food, knots, navigation, first aid, sanitation, framing a small house,
+  solar power and electricity, and plumbing.
+- **School** (included): lessons with answer keys in **Math, English, Science,
+  and History**, plus an endless math practice game.
+- **Library** (downloaded once): Wikipedia, WikiHow, iFixit, MDWiki and WikEM
+  (medicine), post-disaster and water manuals, Appropedia, Stack Exchange
+  (DIY, electronics, outdoors, gardening, cooking), Simple English Wikipedia,
+  Wikibooks, PhET science simulations, Project Gutenberg, and more.
+- **Search everything at once** in well under 2 seconds, with an optional
+  **AI helper** that writes an answer from what was found and cites the sources.
+
+## What to buy
+
+| Part | Recommended | Notes |
+|---|---|---|
+| Computer | Raspberry Pi 5, 8 GB | A Pi 4 (4 GB+) works; use `--no-ai` or the tiny model on 4 GB |
+| Storage | 256 GB–1 TB USB 3 SSD (or NVMe HAT) | SD cards are slow and wear out; keep the library on the SSD |
+| SD card | 32 GB, for the operating system | |
+| Power | Official 27 W USB-C supply | |
+| Off-grid power | USB-C PD power bank (100 W), a 12 V battery with a USB-C car adapter, or a 50–100 W solar panel + charge controller | The Pi uses ~5–10 W, roughly 120–240 Wh per day |
+| Case | Case with a fan or heatsink | The AI helper works the CPU hard |
+
+Spares worth keeping: a second SD card with the system cloned, and a second SSD
+with the library copied (`rsync -a /opt/ark/data/ /media/backup/`).
+
+## Setup (needs internet once)
+
+1. Flash **Raspberry Pi OS (64-bit, Bookworm or newer)** with Raspberry Pi Imager.
+2. Mount the SSD at `/opt/ark/data` (or symlink it there).
+3. Install:
+   ```bash
+   git clone <this repo> ark && cd ark
+   sudo ./scripts/install_pi.sh            # add --no-ai on a 2-4 GB Pi
+   ```
+4. Download the library. Check sizes first, then pick a profile that fits:
+   ```bash
+   sudo -u ark /opt/ark/venv/bin/python /opt/ark/scripts/download_content.py --list
+   sudo -u ark /opt/ark/venv/bin/python /opt/ark/scripts/download_content.py --profile standard
+   sudo systemctl restart ark
+   ```
+   | Profile | Size | What's in it |
+   |---|---|---|
+   | essential | ~20 GB | Wikipedia summaries, all survival/medical manuals, Simple Wikipedia, PhET |
+   | standard | ~110 GB | Full Wikipedia text, WikiHow, iFixit, Stack Exchange, Wikibooks, Wiktionary |
+   | full | ~245 GB | Wikipedia with pictures, plus Wikiversity, Wikivoyage, Project Gutenberg |
+
+   Downloads resume if interrupted; just run the command again. Add any other
+   Kiwix book with `--add <name>` (browse names at library.kiwix.org).
+5. Turn on the hotspot:
+   ```bash
+   sudo /opt/ark/scripts/setup_hotspot.sh                       # open network "Ark Library"
+   sudo /opt/ark/scripts/setup_hotspot.sh "Ark Library" secret  # with a password
+   ```
+6. Optional: `sudo /opt/ark/scripts/setup_usb_gadget.sh` lets a computer reach
+   Ark through a single USB cable (best on a Pi Zero 2 W; a Pi 4/5 may not get
+   enough power from a laptop port).
+
+## Using it
+
+Join the **Ark Library** Wi-Fi. Most phones pop up the library automatically;
+otherwise open **http://10.42.0.1** — or type any web address and you'll land
+on Ark. Ten or more devices can use it at once.
+
+## How it stays fast and small
+
+- **Everything on disk stays compressed.** Library books are Kiwix ZIM files:
+  compressed archives split into small blocks with a built-in full-text index.
+  Opening an article unpacks only the block that holds it (milliseconds);
+  nothing is ever unpacked in bulk.
+- **Idle things are put away.** Library files are closed after 10 minutes
+  unused, and the AI model (1–2 GB of RAM) only runs while someone is using it
+  and shuts down after 10 idle minutes. Change with `ARK_IDLE_CLOSE_S` and
+  `ARK_LLM_IDLE_STOP_S` in `/etc/systemd/system/ark.service`.
+- **Search has a hard 1.5-second budget.** All books are searched in parallel;
+  any book that is too slow is skipped for that search rather than holding
+  up the page.
+
+### Speed you can expect
+
+- **Search:** tested at ~90 ms median and ~150 ms worst case over 500,000
+  articles in 5 books on a single CPU core. Full Wikipedia is much bigger and a
+  Pi core is slower, so expect a few hundred ms on a Pi 5 with an SSD. The
+  1.5 s budget is the ceiling either way. Measure your own with
+  `python3 scripts/bench.py http://10.42.0.1`.
+- **AI answers:** the sources appear instantly, then the answer streams in word
+  by word. On a Pi 5 with the default 1.5B model, expect the first words after
+  roughly 3–10 seconds (plus a few seconds to load the model if it was idle),
+  then a few words per second. The small model can make mistakes, which is why
+  every answer cites its sources and the sources are shown above it.
+
+## Adding your own guides
+
+Drop a Markdown file into `content/<section>/` (sections: `survival`,
+`medical`, `build`, `utilities`, `school/<subject>`). Start it with `# Title`,
+split it with `## Headings`, and put practice answers between `:::answers` and
+`:::`. Then run `sudo systemctl restart ark` — the index rebuilds automatically
+on start if missing, or force it with `python -m ark --reindex`.
+
+## Development
+
+```bash
+pip install libzim
+python3 -m ark --port 8000            # http://localhost:8000
+python3 -m unittest -v tests.test_ark # end-to-end tests (real ZIM, mock AI)
+```
+
+Code: `ark/server.py` (HTTP, captive portal, SSE), `ark/handbook.py` (SQLite
+FTS5 over the guides), `ark/library.py` (ZIM search/reading, idle closing),
+`ark/ai.py` (on-demand llama.cpp), `web/` (offline UI, no CDNs).
+
+> The guides are carefully written but are not a substitute for professional
+> medical, electrical, or structural expertise when that is available.

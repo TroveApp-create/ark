@@ -1,0 +1,19 @@
+[Unit]
+Description=Ark offline knowledge library
+After=network.target
+
+[Service]
+User=ark
+WorkingDirectory=/opt/ark
+Environment=ARK_PORT=80
+Environment="ARK_LLM_COMMAND=@LLM_COMMAND@"
+Environment=ARK_IDLE_CLOSE_S=600
+Environment=ARK_LLM_IDLE_STOP_S=600
+ExecStart=/opt/ark/venv/bin/python -m ark
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+Restart=always
+RestartSec=3
+Nice=-5
+
+[Install]
+WantedBy=multi-user.target

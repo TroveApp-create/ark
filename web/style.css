@@ -1,0 +1,43 @@
+:root { --bg:#f7f4ee; --card:#fff; --ink:#1d1d1b; --muted:#666; --accent:#b5461d; --line:#e2ddd2; --mark:#ffe58a; --warn:#fff3e0; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#151513; --card:#21211e; --ink:#eeeae2; --muted:#a8a39a; --accent:#f08a5d; --line:#36352f; --mark:#6b5800; --warn:#3a2a14; }
+}
+* { box-sizing: border-box; }
+body { margin:0; font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+header { position:sticky; top:0; z-index:5; display:flex; gap:12px; align-items:center; padding:10px 16px; background:var(--card); border-bottom:1px solid var(--line); flex-wrap:wrap; }
+.brand { font-weight:800; font-size:22px; color:var(--ink); text-decoration:none; }
+#search-form { flex:1 1 220px; display:flex; gap:8px; min-width:0; }
+#q { flex:1; min-width:0; width:100%; font-size:17px; padding:10px 12px; border:2px solid var(--line); border-radius:10px; background:var(--bg); color:var(--ink); }
+#q:focus { outline:none; border-color:var(--accent); }
+button, .btn { font-size:16px; padding:10px 16px; border:0; border-radius:10px; background:var(--accent); color:#fff; cursor:pointer; text-decoration:none; display:inline-block; }
+button.secondary { background:var(--line); color:var(--ink); }
+main { max-width:980px; margin:0 auto; padding:16px; min-height:70vh; }
+footer { text-align:center; color:var(--muted); font-size:14px; padding:24px 16px; }
+a { color:var(--accent); }
+h1 { font-size:28px; margin:8px 0 12px; } h2 { margin-top:28px; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:12px; }
+.tile { display:block; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; color:var(--ink); text-decoration:none; }
+.tile:hover { border-color:var(--accent); }
+.tile .icon { font-size:30px; } .tile b { display:block; font-size:18px; margin:4px 0; } .tile small { color:var(--muted); }
+.result { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin:8px 0; }
+.result a.t { font-weight:650; font-size:17px; text-decoration:none; }
+.result .s { color:var(--muted); font-size:15px; margin-top:4px; }
+.src { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:22px 0 4px; }
+mark { background:var(--mark); color:inherit; border-radius:3px; padding:0 2px; }
+.answer { background:var(--card); border:2px solid var(--accent); border-radius:14px; padding:14px 16px; white-space:pre-wrap; }
+.answer .label { font-weight:700; color:var(--accent); white-space:normal; }
+.meta { color:var(--muted); font-size:14px; }
+article.guide { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:8px 22px 22px; }
+article.guide table { border-collapse:collapse; width:100%; margin:12px 0; display:block; overflow-x:auto; }
+article.guide th, article.guide td { border:1px solid var(--line); padding:6px 10px; text-align:left; }
+article.guide blockquote { margin:14px 0; padding:10px 14px; background:var(--warn); border-left:5px solid var(--accent); border-radius:6px; }
+article.guide pre { background:var(--bg); padding:12px; border-radius:8px; overflow-x:auto; }
+article.guide img { max-width:100%; }
+details.answers { margin:10px 0; } details.answers summary { cursor:pointer; color:var(--accent); font-weight:600; }
+.practice { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; text-align:center; }
+.practice .problem { font-size:44px; font-weight:800; margin:18px 0; }
+.practice input { font-size:30px; width:160px; text-align:center; padding:8px; border:2px solid var(--line); border-radius:10px; background:var(--bg); color:var(--ink); }
+.practice .fb { font-size:22px; min-height:34px; margin-top:12px; }
+.chips { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-bottom:8px; }
+.chips button { background:var(--line); color:var(--ink); } .chips button.on { background:var(--accent); color:#fff; }
+@media print { header, footer { display:none; } article.guide { border:0; } }

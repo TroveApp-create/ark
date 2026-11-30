@@ -1,0 +1,38 @@
+"""Runtime configuration. Every value can be overridden with an ARK_* env var."""
+import os
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def _env(name, default):
+    return os.environ.get("ARK_" + name, default)
+
+
+CONTENT_DIR = Path(_env("CONTENT_DIR", ROOT / "content"))
+WEB_DIR = Path(_env("WEB_DIR", ROOT / "web"))
+DATA_DIR = Path(_env("DATA_DIR", ROOT / "data"))
+ZIM_DIR = Path(_env("ZIM_DIR", DATA_DIR / "zim"))
+INDEX_PATH = Path(_env("INDEX_PATH", DATA_DIR / "handbook.sqlite"))
+
+HOST = _env("HOST", "0.0.0.0")
+PORT = int(_env("PORT", "8000"))
+
+# Hard budget for a search request. Sources that miss it are skipped, so the
+# page always comes back in under 2 seconds.
+SEARCH_BUDGET_S = float(_env("SEARCH_BUDGET_S", "1.5"))
+RESULTS_PER_SOURCE = int(_env("RESULTS_PER_SOURCE", "5"))
+
+# Local LLM (llama.cpp `llama-server`, OpenAI-compatible). Optional.
+LLM_URL = _env("LLM_URL", "http://127.0.0.1:8081")
+LLM_MAX_TOKENS = int(_env("LLM_MAX_TOKENS", "350"))
+LLM_CONTEXT_PASSAGES = int(_env("LLM_CONTEXT_PASSAGES", "4"))
+LLM_PASSAGE_CHARS = int(_env("LLM_PASSAGE_CHARS", "700"))
+
+# Idle handling: close library archives and stop the AI model when unused, to
+# save RAM and battery. Data on disk is always compressed either way.
+IDLE_CLOSE_S = int(_env("IDLE_CLOSE_S", "600"))
+LLM_IDLE_STOP_S = int(_env("LLM_IDLE_STOP_S", "600"))
+# Command to launch llama-server on demand. Empty = assume it is managed elsewhere.
+LLM_COMMAND = _env("LLM_COMMAND", "")
+LLM_START_TIMEOUT_S = int(_env("LLM_START_TIMEOUT_S", "60"))

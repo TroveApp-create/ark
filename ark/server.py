@@ -1,0 +1,229 @@
+"""Ark HTTP server. Python standard library only (plus optional libzim)."""
+import json
+import mimetypes
+import sys
+import time
+from collections import OrderedDict
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, quote, unquote, urlparse
+
+from . import ai, config
+from .handbook import Handbook, build_index
+from .library import Library
+
+# Paths phones/laptops probe to detect a "captive portal". Answering them with a
+# redirect makes the device pop up Ark automatically when it joins the hotspot.
+CAPTIVE_PROBES = {
+    "/generate_204", "/gen_204", "/hotspot-detect.html", "/library/test/success.html",
+    "/ncsi.txt", "/connecttest.txt", "/redirect", "/success.txt", "/canonical.html",
+}
+LOCAL_HOSTS = {"ark", "ark.local", "localhost", "127.0.0.1"}
+
+
+class LRU(OrderedDict):
+    def __init__(self, size=256):
+        super().__init__()
+        self.size = size
+
+    def get_or(self, key, fn):
+        if key in self:
+            self.move_to_end(key)
+            return self[key]
+        val = self[key] = fn()
+        if len(self) > self.size:
+            self.popitem(last=False)
+        return val
+
+
+class App:
+    def __init__(self):
+        if not config.INDEX_PATH.exists():
+            build_index()
+        self.handbook = Handbook()
+        self.library = Library()
+        self.cache = LRU()
+        self.model = ai.ModelManager()
+
+    def search(self, q):
+        def run():
+            t0 = time.monotonic()
+            hb = self.handbook.search(q, limit=8)
+            lib, timed_out = self.library.search(q)
+            return dict(query=q, handbook=hb, library=lib, timed_out=timed_out,
+                        ms=round((time.monotonic() - t0) * 1000))
+        return self.cache.get_or(q.strip().lower(), run)
+
+    def passages_for(self, res, n):
+        """Interleave the best Handbook and library hits for the AI's context."""
+        hb, lib, out = list(res["handbook"]), list(res["library"]), []
+        while len(out) < n and (hb or lib):
+            if hb:
+                out.append(hb.pop(0))
+            if lib and len(out) < n:
+                out.append(lib.pop(0))
+        passages = []
+        for p in out:
+            if p["source"] != "handbook":  # read article text only for passages the AI will use
+                p = {**p, "text": self.library.text(p["source"], p["path"])}
+            if p.get("text"):
+                passages.append(p)
+        return passages
+
+
+def strip_text(results):
+    return [{k: v for k, v in r.items() if k not in ("text", "path")} for r in results]
+
+
+class Handler(BaseHTTPRequestHandler):
+    app: App = None
+    server_version = "Ark/0.1"
+
+    def log_message(self, fmt, *args):
+        sys.stderr.write("%s %s\n" % (self.address_string(), fmt % args))
+
+    # ---- helpers -------------------------------------------------------
+    def send_bytes(self, body, ctype, status=200, cache="no-cache"):
+        self.send_response(status)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", cache)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def send_json(self, obj, status=200):
+        self.send_bytes(json.dumps(obj).encode(), "application/json", status)
+
+    def redirect(self, location):
+        self.send_response(302)
+        self.send_header("Location", location)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def own_origin(self):
+        ip = self.connection.getsockname()[0]
+        port = self.server.server_address[1]
+        return f"http://{ip}" + ("" if port == 80 else f":{port}")
+
+    def is_foreign_host(self):
+        host = (self.headers.get("Host") or "").split(":")[0].lower()
+        own_ip = self.connection.getsockname()[0]
+        return bool(host) and host not in LOCAL_HOSTS and host != own_ip and not host[0].isdigit()
+
+    # ---- routing -------------------------------------------------------
+    def do_HEAD(self):
+        self.do_GET()
+
+    def do_GET(self):
+        url = urlparse(self.path)
+        path = unquote(url.path)
+        qs = parse_qs(url.query)
+        try:
+            if path in CAPTIVE_PROBES or self.is_foreign_host():
+                return self.redirect(self.own_origin() + "/")
+            if path.startswith("/api/"):
+                return self.api(path[5:], qs)
+            if path.startswith("/zim/"):
+                return self.zim(path[5:])
+            return self.static(path)
+        except BrokenPipeError:
+            pass
+
+    def api(self, route, qs):
+        q = (qs.get("q") or [""])[0].strip()[:300]
+        app = self.app
+        if route == "search":
+            if not q:
+                return self.send_json({"error": "missing q"}, 400)
+            res = app.search(q)
+            return self.send_json({**res, "handbook": strip_text(res["handbook"]),
+                                   "library": strip_text(res["library"])})
+        if route == "ask":
+            return self.ask(q)
+        if route == "guides":
+            return self.send_json(app.handbook.list_guides())
+        if route.startswith("guide/"):
+            g = app.handbook.get_guide(route[6:])
+            return self.send_json(g) if g else self.send_json({"error": "not found"}, 404)
+        if route == "library":
+            return self.send_json({"books": app.library.list(), "errors": app.library.errors})
+        if route == "status":
+            return self.send_json({"ai": app.model.enabled, "ai_loaded": ai.available(), "books": len(app.library.books),
+                                   "guides": len(app.handbook.list_guides())})
+        return self.send_json({"error": "unknown endpoint"}, 404)
+
+    def ask(self, q):
+        """Server-Sent Events: sources first, then streamed answer tokens."""
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+
+        def event(name, data):
+            self.wfile.write(f"event: {name}\ndata: {json.dumps(data)}\n\n".encode())
+            self.wfile.flush()
+
+        if not q:
+            return event("error", "Type a question first.")
+        res = self.app.search(q)
+        passages = self.app.passages_for(res, config.LLM_CONTEXT_PASSAGES)
+        event("sources", [{"title": p["title"], "url": p["url"],
+                           "source_title": p["source_title"]} for p in passages])
+        if not passages:
+            return event("error", "Nothing in the library matched. Try different words.")
+        try:
+            for kind, chunk in self.app.model.answer(q, passages):
+                event(kind, chunk)
+            event("done", "")
+        except (OSError, RuntimeError):
+            event("error", "The AI helper is off. The search results above still work.")
+
+    def zim(self, rest):
+        name, _, inner = rest.partition("/")
+        book = self.app.library.books.get(name)
+        if not book:
+            return self.send_bytes(b"Book not found", "text/plain", 404)
+        got = book.get(inner)
+        if got is None:
+            return self.send_bytes(b"Page not found", "text/plain", 404)
+        if got[0] == "redirect":
+            return self.redirect(f"/zim/{quote(name)}/{quote(got[1])}")
+        _, body, mime = got
+        return self.send_bytes(body, mime, cache="max-age=86400")
+
+    def static(self, path):
+        if path == "/" or path.startswith(("/guide/", "/school", "/section/", "/library")):
+            path = "/index.html"  # single-page app routes
+        target = (config.WEB_DIR / path.lstrip("/")).resolve()
+        if not str(target).startswith(str(config.WEB_DIR.resolve())) or not target.is_file():
+            return self.send_bytes(b"Not found", "text/plain", 404)
+        ctype = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+        if ctype.startswith("text/") or ctype.endswith("javascript"):
+            ctype += "; charset=utf-8"
+        return self.send_bytes(target.read_bytes(), ctype)
+
+
+def main():
+    import argparse
+    p = argparse.ArgumentParser(description="Run the Ark offline knowledge server")
+    p.add_argument("--host", default=config.HOST)
+    p.add_argument("--port", type=int, default=config.PORT)
+    p.add_argument("--reindex", action="store_true", help="rebuild the Handbook index first")
+    a = p.parse_args()
+    if a.reindex:
+        print("Indexed %d guides, %d sections" % build_index())
+    Handler.app = App()
+    print(f"Ark: {len(Handler.app.handbook.list_guides())} guides, "
+          f"{len(Handler.app.library.books)} ZIM books, AI "
+          f"{'running' if ai.available() else 'on demand' if config.LLM_COMMAND else 'off'}")
+    for name, err in Handler.app.library.errors.items():
+        print(f"  ! skipped {name}: {err}")
+    srv = ThreadingHTTPServer((a.host, a.port), Handler)
+    srv.daemon_threads = True
+    print(f"Serving on http://{a.host}:{a.port}")
+    srv.serve_forever()
+
+
+if __name__ == "__main__":
+    main()
