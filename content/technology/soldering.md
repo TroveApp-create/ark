@@ -28,7 +28,7 @@ Soldering joins metal parts with a melted alloy (solder) to make a strong, **ele
 3. Melt a little solder onto the tip so it's coated and **shiny** ("tinning"). A shiny tip transfers heat; a black, oxidized one doesn't.
 4. Re-tin before putting the iron down and after every few joints. A tip that won't take solder: rub it on brass wool with flux, or a tip-tinning paste.
 
-## The basic joint
+## How to solder: the basic joint
 
 ![Soldering a through-hole joint step by step](/img/solder/joint-steps.svg)
 
@@ -63,7 +63,7 @@ Soldering joins metal parts with a melted alloy (solder) to make a strong, **ele
 - **Surface-mount parts** (tiny, no leads): flux the pads, tin one pad, hold the part with tweezers and reheat that pad to tack it, then solder the other side(s). Drag-solder fine-pitch chips with lots of flux and then remove bridges with wick.
 - **Repairing a broken track** on a board: scrape the green coating off 3 mm each side of the break, tin both ends, and solder a short piece of thin wire across.
 
-## Removing solder (desoldering)
+## Fixing mistakes: desoldering with wick or a pump
 
 ![Using wick and a solder pump](/img/solder/desolder.svg)
 
