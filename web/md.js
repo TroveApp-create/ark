@@ -7,6 +7,7 @@
     s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
     s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
     s = s.replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>");
+    s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, '<img src="$2" alt="$1" loading="lazy">');
     s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2">$1</a>');
     return s;
   }
@@ -18,6 +19,13 @@
         var code = []; i++;
         while (i < lines.length && !/^```/.test(lines[i])) code.push(esc(lines[i++]));
         i++; out.push("<pre><code>" + code.join("\n") + "</code></pre>"); continue;
+      }
+      var img = l.match(/^!\[([^\]]*)\]\(([^)\s]+)\)\s*$/);
+      if (img) {  // a picture on its own line becomes a captioned figure
+        out.push('<figure><img src="' + esc(img[2]) + '" alt="' + esc(img[1]) + '" loading="lazy"' +
+          (img[2].indexOf("/media/") === 0 ? ' onerror="this.parentNode.remove()"' : "") +
+          "><figcaption>" + inline(img[1]) + "</figcaption></figure>");
+        i++; continue;
       }
       var h = l.match(/^(#{1,4})\s+(.*)$/);
       if (h) { var n = h[1].length; out.push("<h" + n + ' id="' + slug(h[2]) + '">' + inline(h[2]) + "</h" + n + ">"); i++; continue; }

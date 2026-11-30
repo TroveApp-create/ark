@@ -36,3 +36,8 @@ LLM_IDLE_STOP_S = int(_env("LLM_IDLE_STOP_S", "600"))
 # Command to launch llama-server on demand. Empty = assume it is managed elsewhere.
 LLM_COMMAND = _env("LLM_COMMAND", "")
 LLM_START_TIMEOUT_S = int(_env("LLM_START_TIMEOUT_S", "60"))
+
+# Fetch the Software Vault's small essential apps automatically when online:
+# "essential" (default: essential items under 500 MB), "all" (every essential
+# item, including multi-GB OS images), or "off".
+AUTO_VAULT = _env("AUTO_VAULT", "essential")

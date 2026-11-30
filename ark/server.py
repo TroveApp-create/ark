@@ -13,6 +13,7 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 from . import ai, config
 from .drugs import DrugDB
 from .handbook import Handbook, build_index
+from .jobs import Jobs, catalog
 from .library import Library
 from .vault import Vault
 
@@ -48,6 +49,7 @@ class App:
         self.library = Library()
         self.vault = Vault()
         self.drugs = DrugDB()
+        self.jobs = Jobs(self.vault.root)
         self.cache = LRU()
         self.model = ai.ModelManager()
 
@@ -120,6 +122,24 @@ class Handler(BaseHTTPRequestHandler):
         return bool(host) and host not in LOCAL_HOSTS and host != own_ip and not host[0].isdigit()
 
     # ---- routing -------------------------------------------------------
+    def do_POST(self):
+        url = urlparse(self.path)
+        if url.path != "/api/vault/download":
+            return self.send_json({"error": "not found"}, 404)
+        try:
+            body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 10000)) or b"{}")
+        except ValueError:
+            return self.send_json({"error": "bad request"}, 400)
+        kind = body.get("kind")
+        if kind not in ("software", "books", "preset"):
+            return self.send_json({"error": "bad kind"}, 400)
+        ids = [str(i)[:80] for i in body.get("ids") or []][:50]
+        size_set = body.get("set") if body.get("set") in ("essential", "all") else None
+        if kind == "software" and size_set == "all":
+            ids, size_set = [s["id"] for s in catalog().SOFTWARE], None
+        started = self.app.jobs.start(kind, ids=ids or None, size_set=size_set)
+        return self.send_json({"started": started, "job": self.app.jobs.status()}, 200 if started else 409)
+
     def do_HEAD(self):
         self.do_GET()
 
@@ -136,6 +156,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.zim(path[5:])
             if path.startswith("/vault/"):
                 return self.vault(path[7:])
+            if path.startswith("/img/"):
+                return self.files_under(config.CONTENT_DIR / "img", path[5:], cache="max-age=86400")
+            if path.startswith("/media/"):
+                return self.files_under(config.DATA_DIR / "media", path[7:], cache="max-age=86400")
             return self.static(path)
         except BrokenPipeError:
             pass
@@ -159,7 +183,9 @@ class Handler(BaseHTTPRequestHandler):
         if route.startswith("drugs"):
             return self.drugs_api(route[5:], qs, q)
         if route == "vault":
-            return self.send_json(app.vault.summary())
+            return self.send_json({**app.vault.summary(catalog()), "job": app.jobs.status()})
+        if route == "vault/job":
+            return self.send_json(app.jobs.status())
         if route == "library":
             return self.send_json({"books": app.library.list(), "errors": app.library.errors})
         if route == "status":
@@ -281,6 +307,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.write(chunk)
                 left -= len(chunk)
 
+    def files_under(self, base, rel, cache="no-cache"):
+        target = (base / rel).resolve()
+        if not target.is_relative_to(base.resolve()) or not target.is_file():
+            return self.send_bytes(b"Not found", "text/plain", 404)
+        ctype = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+        return self.send_bytes(target.read_bytes(), ctype, cache=cache)
+
     def static(self, path):
         if path == "/" or path.startswith(("/guide/", "/school", "/section/", "/library", "/books", "/software", "/drugs")):
             path = "/index.html"  # single-page app routes
@@ -309,6 +342,7 @@ def main():
           f"{'running' if ai.available() else 'on demand' if config.LLM_COMMAND else 'off'}")
     for name, err in Handler.app.library.errors.items():
         print(f"  ! skipped {name}: {err}")
+    Handler.app.jobs.auto_start()
     srv = ThreadingHTTPServer((a.host, a.port), Handler)
     srv.daemon_threads = True
     url = f"http://{'localhost' if a.host in ('0.0.0.0', '127.0.0.1') else a.host}:{a.port}"

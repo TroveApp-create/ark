@@ -132,7 +132,13 @@ Re-run it now and then while you have internet to pick up new labels.
 
 ## Books & Software Vault
 
-Run these on the Ark box while you still have internet (each can be re-run; it
+**Automatic:** whenever Ark has internet, it downloads the small essential apps
+on its own (GPS apps, F-Droid, Kiwix, Rufus, Ventoy, 7-Zip, Python…). The
+Books and Software pages show everything in the catalog with **Download**
+buttons for the rest, including the big operating-system images. Set
+`ARK_AUTO_VAULT=all` to fetch those automatically too, or `off` to disable.
+
+Or from a terminal — run these on the Ark box while you still have internet (each can be re-run; it
 skips what's already saved and resumes broken downloads):
 
 ```bash

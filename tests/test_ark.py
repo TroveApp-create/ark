@@ -96,7 +96,7 @@ class ArkTest(unittest.TestCase):
         env = dict(os.environ, ARK_DATA_DIR=str(data), ARK_PORT=str(cls.port), ARK_HOST="127.0.0.1",
                    ARK_LLM_URL=f"http://127.0.0.1:{llm_port}",
                    ARK_LLM_COMMAND=f"{sys.executable} {ROOT}/tests/mock_llm.py {llm_port}",
-                   ARK_LLM_IDLE_STOP_S="1", ARK_IDLE_CLOSE_S="1")
+                   ARK_LLM_IDLE_STOP_S="1", ARK_IDLE_CLOSE_S="1", ARK_AUTO_VAULT="off")
         cls.srv = subprocess.Popen([sys.executable, "-m", "ark"], cwd=ROOT, env=env,
                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         for _ in range(100):
@@ -204,6 +204,19 @@ class ArkTest(unittest.TestCase):
         self.assertEqual(r.getheader("Content-Range"), "bytes 2999000-2999999/3000000")
         # only files listed in the manifest are served
         self.assertEqual(self.get("/vault/file/software/ventoy/../../manifest.json")[0], 404)
+
+    def test_vault_lists_catalog_before_download(self):
+        v = self.json("/api/vault")
+        ventoy = next(i for i in v["items"] if i["id"] == "ventoy")
+        self.assertFalse(ventoy.get("missing"))          # downloaded: real files
+        organic = next(i for i in v["items"] if i["id"] == "organic-maps-android")
+        self.assertTrue(organic["missing"] and organic["essential"] and organic["mb"] > 0)
+        self.assertTrue(any(i["kind"] == "books" and i.get("missing") for i in v["items"]))
+
+    def test_vault_download_rejects_bad_requests(self):
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        c.request("POST", "/api/vault/download", body=b'{"kind": "shell"}', headers={"Content-Type": "application/json"})
+        self.assertEqual(c.getresponse().status, 400)
 
     def test_vault_items_show_in_search(self):
         r = self.json("/api/search?q=alice+wonderland")

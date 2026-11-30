@@ -50,3 +50,9 @@ details.sec { background:var(--card); border:1px solid var(--line); border-radiu
 details.sec summary { cursor:pointer; font-weight:650; padding:8px 0; }
 details.sec.boxed { border:2px solid #c0392b; }
 .labeltext { white-space:pre-wrap; font-size:15px; padding-bottom:10px; }
+figure { margin:18px 0; text-align:center; }
+figure img { max-width:100%; height:auto; background:#fff; border:1px solid var(--line); border-radius:12px; }
+figcaption { font-size:14px; color:var(--muted); margin-top:6px; }
+.result.missing { opacity:.75; border-style:dashed; }
+.job { background:var(--card); border:2px solid var(--accent); border-radius:12px; padding:10px 14px; margin:10px 0; }
+.job pre { white-space:pre-wrap; font-size:13px; margin:6px 0 0; max-height:200px; overflow:auto; }

@@ -54,7 +54,7 @@ class Vault:
                 self._zips = {}
         return self._items
 
-    def summary(self):
+    def summary(self, catalog=None):
         out = []
         for it in self.items:
             files = [dict(name=f["name"], size=f["size"], sha256=f["sha256"],
@@ -67,6 +67,18 @@ class Vault:
             if it["kind"] == "books" and any(f["name"] == "book.zip" for f in files):
                 entry["read_url"] = f"/vault/read/{it['id']}/"
             out.append(entry)
+        # list what can still be downloaded, so the pages are never empty
+        if catalog:
+            have = {(i["kind"], i["id"]) for i in self.items}
+            for s in catalog.SOFTWARE:
+                if ("software", s["id"]) not in have:
+                    out.append(dict(id=s["id"], kind="software", title=s["title"], category=s["category"],
+                                    platform=s["platform"], notes=s.get("notes", ""), files=[],
+                                    missing=True, essential=bool(s.get("essential")), mb=s.get("mb", 0)))
+            for b in catalog.BOOKS:
+                if ("books", f"pg{b['pg']}") not in have:
+                    out.append(dict(id=f"pg{b['pg']}", kind="books", title=b["title"], author=b["author"],
+                                    shelf=b["shelf"], notes=b.get("notes", ""), files=[], missing=True))
         return {"items": out, "shelves": [dict(id=a, name=b, ages=c) for a, b, c in SHELVES]}
 
     def search(self, q, limit=6):

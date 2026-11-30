@@ -281,54 +281,99 @@
   function mb(n) { return n > 1e9 ? (n / 1e9).toFixed(1) + " GB" : (n / 1e6).toFixed(1) + " MB"; }
   var EMPTY_VAULT = "<p>Nothing downloaded yet. On the Ark box, run <code>scripts/vault.py books</code>, " +
     "<code>scripts/vault.py software</code>, and <code>scripts/vault.py preset survival-manuals</code> (see README).</p>";
+  function postJSON(url, body) {
+    return fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(function (r) { return r.json(); });
+  }
+  var jobTimer = null;
+  function jobPanel(job, onDone) {
+    var el = document.getElementById("job");
+    if (!el) return;
+    if (!job.running && !job.log.length) { el.innerHTML = ""; return; }
+    el.innerHTML = '<div class="job"><b>' + (job.running ? "⏳ Downloading…" : "Last download") + '</b><pre>' +
+      esc(job.log.slice(-8).join("\n")) + "</pre></div>";
+    clearTimeout(jobTimer);
+    if (job.running) jobTimer = setTimeout(function () {
+      getJSON("/api/vault/job").then(function (j) { if (!j.running && onDone) onDone(); else jobPanel(j, onDone); });
+    }, 2000);
+  }
+  function startJob(body, reload) {
+    postJSON("/api/vault/download", body).then(function (r) {
+      if (!r.started) alert("A download is already running. It will show below.");
+      jobPanel(r.job, reload);
+    }).catch(function () { alert("Could not start the download."); });
+  }
   function showBooks() {
     document.title = "Books — Ark";
     getJSON("/api/vault").then(function (v) {
-      var html = "<h1>📖 Books</h1><p class=\"meta\">Tap <b>Read</b> to read here, or <b>EPUB</b> to save the book to a phone or e-reader.</p>";
-      var any = false;
+      var missing = v.items.filter(function (i) { return i.kind === "books" && i.missing; }).length;
+      var html = "<h1>📖 Books</h1><p class=\"meta\">Tap <b>Read</b> to read here, or <b>EPUB</b> to save the book to a phone or e-reader.</p>" +
+        (missing ? '<p><button id="getbooks">Download ' + missing + ' books (needs internet, ~1–2 GB)</button></p>' : "") + '<div id="job"></div>';
       v.shelves.forEach(function (sh) {
         var items = v.items.filter(function (i) {
           return (i.kind === "books" && i.shelf === sh.id) || (sh.id === "manuals" && i.kind === "archive" && i.category === "Field manuals & handbooks");
         });
         if (!items.length) return;
-        any = true;
         html += "<h2>" + esc(sh.name) + ' <small class="meta">' + esc(sh.ages) + "</small></h2>" + items.map(function (b) {
           var epub = b.files.filter(function (f) { return /\.epub$/.test(f.name); })[0];
           var read = b.read_url || (b.files[0] && b.files[0].url);
-          return '<div class="result"><b>' + esc(b.title) + "</b>" + (b.author ? ' <span class="meta">— ' + esc(b.author) + "</span>" : "") +
+          return '<div class="result' + (b.missing ? " missing" : "") + '"><b>' + esc(b.title) + "</b>" + (b.author ? ' <span class="meta">— ' + esc(b.author) + "</span>" : "") +
             (b.notes ? '<div class="s">' + esc(b.notes) + "</div>" : "") + '<p style="margin:8px 0 0">' +
-            (read ? '<a class="btn" href="' + read + '" target="_blank">Read</a> ' : "") +
-            (epub ? '<a class="btn secondary-btn" href="' + epub.url + '">EPUB</a>' : "") + "</p></div>";
+            (b.missing ? '<span class="meta">Not downloaded yet</span>' :
+              (read ? '<a class="btn" href="' + read + '" target="_blank">Read</a> ' : "") +
+              (epub ? '<a class="btn secondary-btn" href="' + epub.url + '">EPUB</a>' : "")) + "</p></div>";
         }).join("");
       });
-      view.innerHTML = html + (any ? '<p class="meta">Thousands more: search “Gutenberg” in the <a href="/library">Library</a> if the full Project Gutenberg collection is installed.</p>' : EMPTY_VAULT);
+      html += '<h2>Field manuals</h2><p class="meta">Army survival, first-aid and engineering manuals, <i>Where There Is No Doctor</i>, FEMA wood-gas plans, USDA food guides — from archive.org.</p>' +
+        '<p><button data-preset="survival-manuals">Get survival & medical manuals</button> <button data-preset="fuel-and-energy">Get fuel & energy manuals</button> <button data-preset="usda-food">Get food & garden guides</button></p>';
+      view.innerHTML = html;
+      var gb = document.getElementById("getbooks");
+      if (gb) gb.onclick = function () { startJob({ kind: "books" }, showBooks); };
+      [].forEach.call(view.querySelectorAll("[data-preset]"), function (btn) {
+        btn.onclick = function () { startJob({ kind: "preset", ids: [btn.dataset.preset] }, showBooks); };
+      });
+      jobPanel(v.job, showBooks);
     });
   }
   function showSoftware() {
     document.title = "Software Vault — Ark";
     getJSON("/api/vault").then(function (v) {
       var items = v.items.filter(function (i) { return i.kind !== "books" && i.category !== "Field manuals & handbooks"; });
-      var html = "<h1>💾 Software Vault</h1><p class=\"meta\">Every file has a fingerprint (SHA-256) recorded when it was saved. " +
-        "Run <code>scripts/vault.py verify</code> on the Ark box to detect corruption and <code>repair</code> to fix it.</p>";
-      if (!items.length) { view.innerHTML = html + EMPTY_VAULT; return; }
+      var missing = items.filter(function (i) { return i.missing; });
+      var essMB = missing.filter(function (i) { return i.essential; }).reduce(function (t, i) { return t + i.mb; }, 0);
+      var allMB = missing.reduce(function (t, i) { return t + i.mb; }, 0);
+      var html = "<h1>💾 Software Vault</h1><p class=\"meta\">Apps, maps and system installers kept safe on this device. Every saved file has a fingerprint (SHA-256), " +
+        "checked weekly for corruption and repaired automatically. Small essentials download by themselves whenever Ark has internet.</p>" +
+        (missing.length ? "<p>" + (essMB ? '<button id="getess">Download essentials (~' + mb(essMB * 1e6) + ")</button> " : "") +
+          '<button id="getall" class="secondary">Download everything (~' + mb(allMB * 1e6) + ")</button></p>" : "") + '<div id="job"></div>';
       var cats = {};
       items.forEach(function (i) { (cats[i.category || "Other"] = cats[i.category || "Other"] || []).push(i); });
       Object.keys(cats).sort().forEach(function (c) {
         html += "<h2>" + esc(c) + "</h2>" + cats[c].map(function (s) {
-          return '<div class="result" id="' + esc(s.id) + '"><b>' + esc(s.title) + "</b>" +
-            (s.platform ? ' <span class="meta">· ' + esc(s.platform) + "</span>" : "") +
-            (s.notes ? '<div class="s">' + esc(s.notes) + "</div>" : "") + s.files.map(function (f) {
+          var body = s.missing ?
+            '<p style="margin:8px 0 0"><button class="secondary" data-get="' + esc(s.id) + '">Download</button> <span class="meta">Not downloaded yet · about ' +
+              mb(s.mb * 1e6) + (s.essential ? " · essential" : "") + "</span></p>" :
+            s.files.map(function (f) {
               var badge = { ok: "✅ verified", corrupt: "❌ CORRUPT — repair before use", missing: "❌ missing" }[f.status] || "not checked yet";
-              return '<p style="margin:8px 0 0"><a class="btn" href="' + f.url + '">Download</a> ' + esc(f.name) + ' <span class="meta">' + mb(f.size) +
+              return '<p style="margin:8px 0 0"><a class="btn" href="' + f.url + '">Download to this device</a> ' + esc(f.name) + ' <span class="meta">' + mb(f.size) +
                 " · " + badge + '</span><br><code class="meta" style="font-size:12px;word-break:break-all">SHA-256 ' + f.sha256 + "</code></p>";
-            }).join("") + "</div>";
+            }).join("");
+          return '<div class="result' + (s.missing ? " missing" : "") + '" id="' + esc(s.id) + '"><b>' + esc(s.title) + "</b>" +
+            (s.platform ? ' <span class="meta">· ' + esc(s.platform) + "</span>" : "") +
+            (s.notes ? '<div class="s">' + esc(s.notes) + "</div>" : "") + body + "</div>";
         }).join("");
       });
-      html += "<h2>How to use these</h2><ul><li><b>Android app (.apk):</b> copy to the phone (or download it here on the phone), open it, and allow “install unknown apps”.</li>" +
+      html += "<h2>How to use these</h2><ul><li><b>Android app (.apk):</b> download it on the phone, open it, and allow “install unknown apps”.</li>" +
         "<li><b>Disk image (.iso / .img):</b> use Rufus or Ventoy (Windows) or Raspberry Pi Imager to write it to a USB stick or SD card, then boot from it.</li>" +
         "<li><b>Windows installer (.exe / .msi):</b> download and double-click.</li>" +
         "<li><b>Check a download:</b> Windows: <code>certutil -hashfile FILE SHA256</code>. Mac/Linux: <code>shasum -a 256 FILE</code>. It must match the SHA-256 shown here.</li></ul>";
       view.innerHTML = html;
+      var ess = document.getElementById("getess"), all = document.getElementById("getall");
+      if (ess) ess.onclick = function () { startJob({ kind: "software", set: "essential" }, showSoftware); };
+      if (all) all.onclick = function () { if (confirm("Download everything, about " + mb(allMB * 1e6) + "?")) startJob({ kind: "software", set: "all" }, showSoftware); };
+      [].forEach.call(view.querySelectorAll("[data-get]"), function (btn) {
+        btn.onclick = function () { startJob({ kind: "software", ids: [btn.dataset.get] }, showSoftware); };
+      });
+      jobPanel(v.job, showSoftware);
     });
   }
 

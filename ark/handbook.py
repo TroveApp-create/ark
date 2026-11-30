@@ -37,7 +37,7 @@ def parse_guide(path: Path, content_dir: Path):
 
     sections, heading, buf = [], "Overview", []
     for line in text.splitlines():
-        if line.startswith("# "):
+        if line.startswith("# ") or line.startswith("!["):
             continue
         if line.startswith("## "):
             if "".join(buf).strip():
