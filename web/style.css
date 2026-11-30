@@ -69,3 +69,6 @@ body.os header { top:38px; }
 .tile.emergency { border:2px solid #c0392b; }
 .mt-note { margin:0 0 10px; }
 [dir=rtl] .result, [dir=rtl] article.guide { text-align:right; }
+#map { height:70vh; min-height:360px; border-radius:12px; border:1px solid var(--line); }
+.maptools { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
+.maptools select { font-size:15px; padding:9px; border-radius:10px; border:2px solid var(--line); background:var(--card); color:var(--ink); }

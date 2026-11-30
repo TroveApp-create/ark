@@ -89,7 +89,8 @@ def password_hash(pw):
 def bundle(out):
     """Ark's code (with git history, so it can update itself), without downloaded data."""
     try:
-        files = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
+        files = [f for f in subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=ROOT,
+                                           capture_output=True, text=True, check=True).stdout.split("\0") if f]
     except (OSError, subprocess.CalledProcessError):
         files = [str(p.relative_to(ROOT)) for p in ROOT.rglob("*") if p.is_file()
                  and p.relative_to(ROOT).parts[0] not in ("data", "venv", "wheels", "os", ".git")]

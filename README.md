@@ -1,7 +1,7 @@
 # ⛵ Ark — an offline library for when the internet is gone
 
-> **Ark OS 000.001.001** (test build): flash Ark straight onto a Raspberry Pi
-> SD card — see [Ark OS](#ark-os-test-build-000001001).
+> **Ark OS 000.001.002** (test build): flash Ark straight onto a Raspberry Pi
+> SD card — see [Ark OS](#ark-os-test-build-000001002).
 
 Ark turns a Raspberry Pi into a self-contained knowledge server. It makes its
 own Wi-Fi network; any phone, tablet, or laptop that joins it gets a library
@@ -108,7 +108,7 @@ system from the llama.cpp releases page and a model with
 `ARK_LLM_COMMAND="path/to/llama-server -m data/models/model.gguf --port 8081"`
 before starting.
 
-## Ark OS (test build 000.001.001)
+## Ark OS (test build 000.001.002)
 
 Ark OS is a ready-to-flash Raspberry Pi image: write it to an SD card, power
 on, and the Pi **is** Ark. No setup, no internet needed.
@@ -193,6 +193,17 @@ with the library copied (`rsync -a /opt/ark/data/ /media/backup/`).
 6. Optional: `sudo /opt/ark/scripts/setup_usb_gadget.sh` lets a computer reach
    Ark through a single USB cable (best on a Pi Zero 2 W; a Pi 4/5 may not get
    enough power from a laptop port).
+
+## Maps
+
+The 🗺️ **Maps** page shows real offline maps (OpenStreetMap): zoom and pan,
+tap for coordinates (decimal and degrees/minutes/seconds), **measure**
+distances, and jump to a latitude/longitude. Ark downloads a **world overview**
+map automatically when online; add street-level maps of your area with
+`ARK_MAPS="world;Texas;Home=-98.1,30.0,-97.4,30.6"` or
+`python3 scripts/maps.py region "Texas"`. A US state at street level is roughly
+0.5–3 GB. For turn-by-turn GPS on phones, use Organic Maps or OsmAnd from the
+Software Vault.
 
 ## Languages
 

@@ -26,6 +26,7 @@
     { id: "school", icon: "🎒", name: T("School"), desc: T("Math, English, science, and history lessons for kids"), href: "/school" },
     { id: "books", icon: "📖", name: T("Books"), desc: T("Stories and classics for every age, from picture books to adults"), href: "/books" },
     { id: "software", icon: "💾", name: T("Software Vault"), desc: T("GPS apps, maps, operating systems, rescue tools — checked for corruption"), href: "/software" },
+    { id: "maps", icon: "🗺️", name: "Maps", desc: "Offline street and terrain maps — zoom, measure distances, find coordinates", href: "/maps" },
     { id: "library", icon: "📚", name: T("Library"), desc: T("Wikipedia and the full offline reference shelf"), href: "/library" }
   ];
   var SUBJECTS = [
@@ -70,6 +71,7 @@
     if (p === "/drugs") return showDrugs();
     if (p === "/updates") return showUpdates();
     if (p === "/emergency") return showGuide("emergency/" + arkLang());
+    if (p === "/maps") return showMaps();
     if (p.indexOf("/drugs/") === 0) return showDrug(p.slice(7));
     if (p === "/software") return showSoftware();
     return showHome();
@@ -302,6 +304,94 @@
           return '<details class="sec' + (s.key === "boxed_warning" ? " boxed" : "") + '"' + (open[s.key] ? " open" : "") + "><summary>" + esc(s.label) +
             '</summary><div class="labeltext">' + esc(s.text) + "</div></details>";
         }).join("");
+    });
+  }
+
+  // ---------- Offline maps ----------
+  function loadScript(src) {
+    return new Promise(function (ok, fail) {
+      if (document.querySelector('script[src="' + src + '"]')) return ok();
+      var el = document.createElement("script"); el.src = src; el.onload = ok; el.onerror = fail; document.head.appendChild(el);
+    });
+  }
+  function haversine(a, b) {
+    var R = 6371, r = Math.PI / 180, dLat = (b[1] - a[1]) * r, dLon = (b[0] - a[0]) * r;
+    var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(a[1] * r) * Math.cos(b[1] * r) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+  function dms(v, pos, neg) {
+    var a = Math.abs(v), d = Math.floor(a), m = Math.floor((a - d) * 60), s = ((a - d - m / 60) * 3600).toFixed(1);
+    return d + "° " + m + "′ " + s + "″ " + (v >= 0 ? pos : neg);
+  }
+  function showMaps() {
+    document.title = "Maps — Ark";
+    getJSON("/api/maps").then(function (maps) {
+      if (!maps.length) {
+        view.innerHTML = "<h1>🗺️ Maps</h1><p>No maps downloaded yet. Ark downloads a world overview map by itself whenever it has internet; " +
+          "add detailed maps for your area on the <a href=\"/updates\">Updates</a> page or with <code>scripts/maps.py region \"Your area\"</code>.</p>";
+        return;
+      }
+      view.innerHTML = '<div class="maptools"><select id="mapsel">' + maps.map(function (m, i) {
+          return '<option value="' + i + '">' + esc(m.title) + " (" + mb(m.size) + ")</option>";
+        }).join("") + '</select> <button id="measure" class="secondary">📏 Measure</button> ' +
+        '<input id="goto" class="drugq" style="width:220px;margin:0" placeholder="Go to: lat, lon"></div>' +
+        '<div id="map"></div><p id="mapinfo" class="meta">Tap the map for coordinates.</p>' +
+        '<p class="meta">Map data © OpenStreetMap contributors. For turn-by-turn GPS on a phone, use Organic Maps or OsmAnd from the Software Vault.</p>';
+      if (!document.querySelector('link[href="/vendor/maplibre-gl.css"]')) {
+        var css = document.createElement("link"); css.rel = "stylesheet"; css.href = "/vendor/maplibre-gl.css"; document.head.appendChild(css);
+      }
+      Promise.all([loadScript("/vendor/maplibre-gl.js"), loadScript("/vendor/pmtiles.js"), loadScript("/vendor/basemaps.js")]).then(function () {
+        if (!window.__pmtilesProtocol) { window.__pmtilesProtocol = new pmtiles.Protocol(); maplibregl.addProtocol("pmtiles", window.__pmtilesProtocol.tile); }
+        var map, measuring = false, pts = [];
+        function style(m) {
+          var layers = basemaps.layers("protomaps", basemaps.namedFlavor("light"), { lang: "en" });
+          layers.forEach(function (l) { if (l.layout && l.layout["icon-image"]) delete l.layout["icon-image"]; });  // no icon sheet offline
+          return { version: 8, glyphs: location.origin + "/vendor/fonts/{fontstack}/{range}.pbf",
+            sources: { protomaps: { type: "vector", url: "pmtiles://" + location.origin + m.url, attribution: "© OpenStreetMap" } }, layers: layers };
+        }
+        function open(i) {
+          var m = maps[i];
+          if (map) map.remove();
+          map = new maplibregl.Map({ container: "map", style: style(m), center: m.center, zoom: Math.min(m.center_zoom || 4, m.max_zoom), maxZoom: m.max_zoom + 3 });
+          map.addControl(new maplibregl.NavigationControl());
+          map.addControl(new maplibregl.ScaleControl({ unit: "metric" }));
+          if (window.isSecureContext) map.addControl(new maplibregl.GeolocateControl({ trackUserLocation: true }));
+          map.on("load", function () {
+            map.addSource("measure", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+            map.addLayer({ id: "measure-line", type: "line", source: "measure", paint: { "line-color": "#b5461d", "line-width": 3 } });
+            map.addLayer({ id: "measure-pts", type: "circle", source: "measure", paint: { "circle-radius": 5, "circle-color": "#b5461d" } });
+          });
+          map.on("click", function (e) {
+            var ll = [e.lngLat.lng, e.lngLat.lat], info = document.getElementById("mapinfo");
+            if (measuring) {
+              pts.push(ll);
+              var km = 0;
+              for (var k = 1; k < pts.length; k++) km += haversine(pts[k - 1], pts[k]);
+              map.getSource("measure").setData({ type: "FeatureCollection", features: [
+                { type: "Feature", geometry: { type: "LineString", coordinates: pts } },
+                { type: "Feature", geometry: { type: "MultiPoint", coordinates: pts } }] });
+              info.textContent = "Distance: " + km.toFixed(2) + " km (" + (km * 0.621371).toFixed(2) + " miles) — tap to add points";
+              return;
+            }
+            var names = map.queryRenderedFeatures(e.point).map(function (f) { return f.properties.name; }).filter(Boolean);
+            info.textContent = ll[1].toFixed(5) + ", " + ll[0].toFixed(5) + "  ·  " + dms(ll[1], "N", "S") + "  " + dms(ll[0], "E", "W") +
+              (names.length ? "  ·  " + names.slice(0, 3).join(", ") : "");
+          });
+        }
+        open(0);
+        document.getElementById("mapsel").onchange = function () { open(+this.value); };
+        document.getElementById("measure").onclick = function () {
+          measuring = !measuring; pts = [];
+          this.textContent = measuring ? "✖ Stop measuring" : "📏 Measure";
+          if (map.getSource("measure")) map.getSource("measure").setData({ type: "FeatureCollection", features: [] });
+          document.getElementById("mapinfo").textContent = measuring ? "Tap points on the map to measure the distance." : "Tap the map for coordinates.";
+        };
+        document.getElementById("goto").onkeydown = function (e) {
+          if (e.key !== "Enter") return;
+          var m = this.value.match(/(-?\d+(?:\.\d+)?)[ ,;]+(-?\d+(?:\.\d+)?)/);
+          if (m) { map.flyTo({ center: [+m[2], +m[1]], zoom: Math.max(map.getZoom(), 12) }); new maplibregl.Marker({ color: "#b5461d" }).setLngLat([+m[2], +m[1]]).addTo(map); }
+        };
+      }).catch(function () { view.innerHTML = "<p>Could not load the map viewer.</p>"; });
     });
   }
 

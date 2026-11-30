@@ -17,6 +17,7 @@ from .jobs import Jobs, catalog
 from .updater import Updater
 from . import system
 from .library import Library
+from .maps import Maps
 from .vault import Vault
 
 # Paths phones/laptops probe to detect a "captive portal". Answering them with a
@@ -51,6 +52,7 @@ class App:
         self.library = Library()
         self.vault = Vault()
         self.drugs = DrugDB()
+        self.maps = Maps()
         self.jobs = Jobs(self.vault.root)
         self.updater = Updater(self)
         self.cache = LRU()
@@ -190,6 +192,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.zim(path[5:])
             if path.startswith("/vault/"):
                 return self.vault(path[7:])
+            if path.startswith("/mapdata/"):
+                p = self.app.maps.path(path[9:])
+                return self.send_file(p, inline=True) if p else self.send_bytes(b"Not found", "text/plain", 404)
             if path.startswith("/img/"):
                 return self.files_under(config.CONTENT_DIR / "img", path[5:], cache="max-age=86400")
             if path.startswith("/media/"):
@@ -222,6 +227,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({**app.vault.summary(catalog()), "job": app.jobs.status()})
         if route == "system":
             return self.send_json({**system.status(), "local": self.is_local()})
+        if route == "maps":
+            return self.send_json(app.maps.list())
         if route == "updates":
             return self.send_json({**app.updater.status(), "job": app.jobs.status()})
         if route == "vault/job":
@@ -309,7 +316,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_file(p)
         return self.send_bytes(b"Not found", "text/plain", 404)
 
-    def send_file(self, p):
+    def send_file(self, p, inline=False):
         """Stream a (possibly multi-GB) file, with Range support so downloads can resume."""
         size = p.stat().st_size
         start, end, status = 0, size - 1, 200
@@ -331,7 +338,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", mimetypes.guess_type(p.name)[0] or "application/octet-stream")
         self.send_header("Content-Length", str(end - start + 1))
         self.send_header("Accept-Ranges", "bytes")
-        self.send_header("Content-Disposition", f'attachment; filename="{p.name}"')
+        if not inline:
+            self.send_header("Content-Disposition", f'attachment; filename="{p.name}"')
         if status == 206:
             self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
         self.end_headers()
@@ -355,7 +363,7 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_bytes(target.read_bytes(), ctype, cache=cache)
 
     def static(self, path):
-        if path == "/" or path.startswith(("/guide/", "/school", "/section/", "/library", "/books", "/software", "/drugs", "/updates", "/emergency")):
+        if path == "/" or path.startswith(("/guide/", "/school", "/section/", "/library", "/books", "/software", "/drugs", "/updates", "/emergency", "/maps")):
             path = "/index.html"  # single-page app routes
         target = (config.WEB_DIR / path.lstrip("/")).resolve()
         if not str(target).startswith(str(config.WEB_DIR.resolve())) or not target.is_file():

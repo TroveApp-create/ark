@@ -90,6 +90,13 @@ class ArkTest(unittest.TestCase):
         cls.vault_dir = data / "vault"
         make_vault(cls.vault_dir)
         make_fda_labels(data / "drugs-raw")
+        try:
+            import make_test_map
+            (data / "maps").mkdir()
+            make_test_map.make(str(data / "maps" / "test-town.pmtiles"), maxzoom=8)
+            cls.have_map = True
+        except ImportError:  # mapbox-vector-tile / pmtiles not installed
+            cls.have_map = False
         subprocess.run([sys.executable, str(ROOT / "scripts" / "translate.py"), "es"], check=True, capture_output=True,
                        env=dict(os.environ, ARK_DATA_DIR=str(data), ARK_TRANSLATOR="mock"))
         subprocess.run([sys.executable, str(ROOT / "scripts" / "drugs.py"), "build"], check=True,
@@ -262,6 +269,20 @@ class ArkTest(unittest.TestCase):
         self.assertTrue(any(x["source"] == "drugs" and x["title"].startswith("Ibuprofen") for x in r["handbook"]))
         r = self.json("/api/search?q=child+fever+medicine+dose")
         self.assertTrue(any(x["url"].startswith("/guide/medical/medicines") for x in r["handbook"]))
+
+    def test_maps(self):
+        if not self.have_map:
+            self.skipTest("needs mapbox-vector-tile and pmtiles")
+        m = self.json("/api/maps")[0]
+        self.assertEqual((m["name"], m["max_zoom"]), ("test-town", 8))
+        self.assertAlmostEqual(m["bounds"][0], -97.9)
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        c.request("GET", m["url"], headers={"Range": "bytes=0-126"})
+        r = c.getresponse()
+        self.assertEqual(r.status, 206)
+        self.assertTrue(r.read().startswith(b"PMTiles"))
+        self.assertEqual(self.get("/mapdata/../handbook.sqlite")[0], 404)
+        self.assertEqual(self.get("/vendor/fonts/Noto%20Sans%20Regular/0-255.pbf")[0], 200)
 
     def test_languages(self):
         # Spanish search prefers the Spanish version of a section
@@ -472,7 +493,7 @@ class OSImageTest(unittest.TestCase):
                     self.assertIn("wifi-sec.psk it's a secret", r.stdout)
                     self.assertTrue((root / "opt/ark/ark/server.py").exists())
                     self.assertTrue((root / "etc/systemd/system/ark.service").exists())
-                    self.assertIn('VERSION="000.001.001"', (root / "etc/ark-release").read_text())
+                    self.assertIn(f'VERSION="{(ROOT / "os" / "VERSION").read_text().strip()}"', (root / "etc/ark-release").read_text())
                     self.assertIn("ARK_OS_MODE=1", (root / "etc/ark/ark.env").read_text())
                 finally:
                     img.unlink()

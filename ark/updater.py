@@ -198,6 +198,17 @@ class Updater:
                     download_content.sync(None, extra=[f"wikipedia_{l}_all_{kind}" for l in names], library=self.app.library)
                 except Exception as e:
                     print(f"Wikipedia in other languages: {e}")
+        if config.MAPS:
+            print("== Maps")
+            try:
+                sys.path.insert(0, str(config.ROOT / "scripts"))
+                import maps as maps_script
+                maps_script.OUT, maps_script.TOOLS = config.DATA_DIR / "maps", config.DATA_DIR / "tools"
+                if maps_script.sync(config.MAPS):
+                    problems.append("maps")
+            except Exception as e:
+                problems.append("maps")
+                print(f"Maps: {e}")
         print("== Photos for the guides")
         try:
             sys.path.insert(0, str(config.ROOT / "scripts"))

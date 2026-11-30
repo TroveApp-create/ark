@@ -56,3 +56,7 @@ OS_MODE = _env("OS_MODE", "") == "1"
 # Extra languages to machine-translate the guides into (and download Wikipedia in),
 # e.g. "es,fr" or "all". Empty = English only (the interface is always translated).
 LANGUAGES = _env("LANGUAGES", "")
+
+# Offline maps fetched automatically when online: "world" plus places, separated by ";"
+# e.g. "world;Texas;Home=-98.1,30.0,-97.4,30.6"  ("" to disable)
+MAPS = _env("MAPS", "world")
