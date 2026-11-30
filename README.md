@@ -8,6 +8,15 @@ a school curriculum for kids. No internet, no app to install, no accounts.
 - **Ark Handbook** (included): hands-on guides for fire, shelter and tents,
   water, food, knots, navigation, first aid, sanitation, framing a small house,
   solar power and electricity, and plumbing.
+- **Hunting & Defense** (included): spears, fishing gigs, throwing sticks,
+  slings, atlatls, bows and arrows, knives from scrap steel, casting lead
+  bullets, and reloading ammunition with stored powder and primers.
+- **Books**: ~70 public-domain books on shelves from picture books (ages 3–7)
+  to chapter books, teen adventure, adult classics, and nonfiction, plus
+  archive.org field manuals. Read in the browser or save the EPUB to a phone.
+- **Software Vault**: offline GPS apps and maps, operating systems to rebuild a
+  PC or this Pi, bootable-USB and rescue tools, everyday programs, and Android
+  apps — every file fingerprinted, checked weekly, and repairable.
 - **School** (included): lessons with answer keys in **Math, English, Science,
   and History**, plus an endless math practice game.
 - **Library** (downloaded once): Wikipedia, WikiHow, iFixit, MDWiki and WikEM
@@ -63,6 +72,40 @@ with the library copied (`rsync -a /opt/ark/data/ /media/backup/`).
    Ark through a single USB cable (best on a Pi Zero 2 W; a Pi 4/5 may not get
    enough power from a laptop port).
 
+## Books & Software Vault
+
+Run these on the Ark box while you still have internet (each can be re-run; it
+skips what's already saved and resumes broken downloads):
+
+```bash
+V="sudo -u ark /opt/ark/venv/bin/python /opt/ark/scripts/vault.py"
+$V books                              # ~70 books, ~1-2 GB (or --shelf kids)
+$V software                           # everything (~15-20 GB, mostly OS images)
+$V software --set essential           # just the must-haves
+$V maps Us_texas_northamerica         # OsmAnd offline GPS maps for your region(s)
+$V preset survival-manuals            # US Army survival/first-aid/rigging manuals,
+                                      # Where There Is No Doctor, and more from archive.org
+$V preset usda-food                   # USDA canning, drying, and gardening guides
+$V search "solar cooker plans"        # search archive.org
+$V archive <identifier> --glob '*.pdf'   # save any archive.org item
+$V protect                            # add 10% PAR2 repair data to every file
+```
+
+OsmAnd region names are the file names on download.osmand.net without the
+`_2.obf.zip` ending (e.g. `Us_california_northamerica`, `Gb_england_europe`).
+
+**Corruption protection.** Every file's SHA-256 fingerprint is recorded when
+it's saved, and checked against the publisher's own checksum where one exists
+(Ubuntu/Debian, archive.org, GitHub). A weekly job (`ark-verify.timer`) re-checks
+every file and, if any have rotted, repairs them from the PAR2 data that
+`vault.py protect` creates. Run `vault.py verify` any time; the Software
+page shows ✅ or ❌ for each file. Keep a second copy of the drive too: PAR2
+fixes damaged bits, not a dead drive.
+
+**Copyright.** The built-in lists are public-domain books and free/open-source
+software. archive.org also hosts copyrighted material; when you add your own
+items, stick to things you have the right to keep.
+
 ## Using it
 
 Join the **Ark Library** Wi-Fi. Most phones pop up the library automatically;
@@ -99,7 +142,8 @@ on Ark. Ten or more devices can use it at once.
 ## Adding your own guides
 
 Drop a Markdown file into `content/<section>/` (sections: `survival`,
-`medical`, `build`, `utilities`, `school/<subject>`). Start it with `# Title`,
+`medical`, `build`, `utilities`, `hunting`, `school/<subject>`). To add books or
+software to the Vault, edit `scripts/catalog_vault.py`. Start it with `# Title`,
 split it with `## Headings`, and put practice answers between `:::answers` and
 `:::`. Then run `sudo systemctl restart ark` — the index rebuilds automatically
 on start if missing, or force it with `python -m ark --reindex`.
@@ -114,7 +158,9 @@ python3 -m unittest -v tests.test_ark # end-to-end tests (real ZIM, mock AI)
 
 Code: `ark/server.py` (HTTP, captive portal, SSE), `ark/handbook.py` (SQLite
 FTS5 over the guides), `ark/library.py` (ZIM search/reading, idle closing),
-`ark/ai.py` (on-demand llama.cpp), `web/` (offline UI, no CDNs).
+`ark/ai.py` (on-demand llama.cpp), `ark/vault.py` (books read from zips,
+resumable file downloads), `scripts/vault.py` (downloads, archive.org,
+verify/repair), `web/` (offline UI, no CDNs).
 
 > The guides are carefully written but are not a substitute for professional
 > medical, electrical, or structural expertise when that is available.

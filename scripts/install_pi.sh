@@ -14,7 +14,7 @@ DEST=/opt/ark
 
 echo "==> Installing system packages"
 apt-get update
-apt-get install -y python3 python3-venv python3-pip git aria2 rsync
+apt-get install -y python3 python3-venv python3-pip git aria2 rsync par2
 [[ $WITH_AI == 1 ]] && apt-get install -y build-essential cmake
 
 echo "==> Copying Ark to $DEST"
@@ -43,8 +43,10 @@ fi
 echo "==> Installing service"
 sed -e "s#@LLM_COMMAND@#${LLM_CMD}#" "$SRC/systemd/ark.service" > /etc/systemd/system/ark.service
 chown -R ark:ark "$DEST"
+cp "$SRC/systemd/ark-verify.service" "$SRC/systemd/ark-verify.timer" /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now ark
+systemctl enable --now ark-verify.timer
 
 cat <<MSG
 
@@ -55,7 +57,12 @@ Next steps:
        sudo -u ark $DEST/venv/bin/python $DEST/scripts/download_content.py --list
        sudo -u ark $DEST/venv/bin/python $DEST/scripts/download_content.py --profile standard
      Then: sudo systemctl restart ark
-  2. Turn on the Wi-Fi hotspot so phones and laptops can connect:
+  2. Fill the Books & Software Vault (see README "Books & Software Vault"):
+       sudo -u ark $DEST/venv/bin/python $DEST/scripts/vault.py books
+       sudo -u ark $DEST/venv/bin/python $DEST/scripts/vault.py software
+       sudo -u ark $DEST/venv/bin/python $DEST/scripts/vault.py preset survival-manuals
+       sudo -u ark $DEST/venv/bin/python $DEST/scripts/vault.py protect
+  3. Turn on the Wi-Fi hotspot so phones and laptops can connect:
        sudo $DEST/scripts/setup_hotspot.sh
-  3. Optional, plug-in over USB cable:  sudo $DEST/scripts/setup_usb_gadget.sh
+  4. Optional, plug-in over USB cable:  sudo $DEST/scripts/setup_usb_gadget.sh
 MSG

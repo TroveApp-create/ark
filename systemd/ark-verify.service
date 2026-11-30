@@ -1,0 +1,10 @@
+[Unit]
+Description=Ark: check vault files for corruption and repair them
+
+[Service]
+Type=oneshot
+User=ark
+WorkingDirectory=/opt/ark
+ExecStart=/bin/sh -c '/opt/ark/venv/bin/python scripts/vault.py verify || /opt/ark/venv/bin/python scripts/vault.py repair'
+Nice=10
+IOSchedulingClass=idle

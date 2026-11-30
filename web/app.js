@@ -10,7 +10,10 @@
     { id: "medical", icon: "🩹", name: "First Aid & Health", desc: "Bleeding, CPR, burns, illness, sanitation" },
     { id: "build", icon: "🔨", name: "Build", desc: "Tools, framing a small home, roofs, cabins" },
     { id: "utilities", icon: "⚡", name: "Power & Plumbing", desc: "Solar and electricity, water systems, plumbing" },
+    { id: "hunting", icon: "🏹", name: "Hunting & Defense", desc: "Spears, bows, slings, knives, bullet casting and reloading" },
     { id: "school", icon: "🎒", name: "School", desc: "Math, English, science, and history lessons for kids", href: "/school" },
+    { id: "books", icon: "📖", name: "Books", desc: "Stories and classics for every age, from picture books to adults", href: "/books" },
+    { id: "software", icon: "💾", name: "Software Vault", desc: "GPS apps, maps, operating systems, rescue tools — checked for corruption", href: "/software" },
     { id: "library", icon: "📚", name: "Library", desc: "Wikipedia and the full offline reference shelf", href: "/library" }
   ];
   var SUBJECTS = [
@@ -32,7 +35,7 @@
     var a = e.target.closest("a");
     if (!a || a.target || e.metaKey || e.ctrlKey) return;
     var href = a.getAttribute("href");
-    if (href && href[0] === "/" && !/^\/(zim|api)\//.test(href)) { e.preventDefault(); go(href); }
+    if (href && href[0] === "/" && !/^\/(zim|api|vault)\//.test(href)) { e.preventDefault(); go(href); }
   });
   window.addEventListener("popstate", route);
   document.getElementById("search-form").addEventListener("submit", function (e) {
@@ -50,6 +53,8 @@
     if (p === "/school") return showSchool();
     if (p.indexOf("/school/") === 0) return showSubject(p.slice(8));
     if (p === "/library") return showLibrary();
+    if (p === "/books") return showBooks();
+    if (p === "/software") return showSoftware();
     return showHome();
   }
 
@@ -198,6 +203,61 @@
       }).join("") + "</div>";
       var errs = Object.keys(res.errors || {});
       if (errs.length) html += '<p class="meta">Could not open: ' + esc(errs.join(", ")) + " (incomplete download?)</p>";
+      view.innerHTML = html;
+    });
+  }
+
+  // ---------- Books & Software Vault ----------
+  function mb(n) { return n > 1e9 ? (n / 1e9).toFixed(1) + " GB" : (n / 1e6).toFixed(1) + " MB"; }
+  var EMPTY_VAULT = "<p>Nothing downloaded yet. On the Ark box, run <code>scripts/vault.py books</code>, " +
+    "<code>scripts/vault.py software</code>, and <code>scripts/vault.py preset survival-manuals</code> (see README).</p>";
+  function showBooks() {
+    document.title = "Books — Ark";
+    getJSON("/api/vault").then(function (v) {
+      var html = "<h1>📖 Books</h1><p class=\"meta\">Tap <b>Read</b> to read here, or <b>EPUB</b> to save the book to a phone or e-reader.</p>";
+      var any = false;
+      v.shelves.forEach(function (sh) {
+        var items = v.items.filter(function (i) {
+          return (i.kind === "books" && i.shelf === sh.id) || (sh.id === "manuals" && i.kind === "archive" && i.category === "Field manuals & handbooks");
+        });
+        if (!items.length) return;
+        any = true;
+        html += "<h2>" + esc(sh.name) + ' <small class="meta">' + esc(sh.ages) + "</small></h2>" + items.map(function (b) {
+          var epub = b.files.filter(function (f) { return /\.epub$/.test(f.name); })[0];
+          var read = b.read_url || (b.files[0] && b.files[0].url);
+          return '<div class="result"><b>' + esc(b.title) + "</b>" + (b.author ? ' <span class="meta">— ' + esc(b.author) + "</span>" : "") +
+            (b.notes ? '<div class="s">' + esc(b.notes) + "</div>" : "") + '<p style="margin:8px 0 0">' +
+            (read ? '<a class="btn" href="' + read + '" target="_blank">Read</a> ' : "") +
+            (epub ? '<a class="btn secondary-btn" href="' + epub.url + '">EPUB</a>' : "") + "</p></div>";
+        }).join("");
+      });
+      view.innerHTML = html + (any ? '<p class="meta">Thousands more: search “Gutenberg” in the <a href="/library">Library</a> if the full Project Gutenberg collection is installed.</p>' : EMPTY_VAULT);
+    });
+  }
+  function showSoftware() {
+    document.title = "Software Vault — Ark";
+    getJSON("/api/vault").then(function (v) {
+      var items = v.items.filter(function (i) { return i.kind !== "books" && i.category !== "Field manuals & handbooks"; });
+      var html = "<h1>💾 Software Vault</h1><p class=\"meta\">Every file has a fingerprint (SHA-256) recorded when it was saved. " +
+        "Run <code>scripts/vault.py verify</code> on the Ark box to detect corruption and <code>repair</code> to fix it.</p>";
+      if (!items.length) { view.innerHTML = html + EMPTY_VAULT; return; }
+      var cats = {};
+      items.forEach(function (i) { (cats[i.category || "Other"] = cats[i.category || "Other"] || []).push(i); });
+      Object.keys(cats).sort().forEach(function (c) {
+        html += "<h2>" + esc(c) + "</h2>" + cats[c].map(function (s) {
+          return '<div class="result" id="' + esc(s.id) + '"><b>' + esc(s.title) + "</b>" +
+            (s.platform ? ' <span class="meta">· ' + esc(s.platform) + "</span>" : "") +
+            (s.notes ? '<div class="s">' + esc(s.notes) + "</div>" : "") + s.files.map(function (f) {
+              var badge = { ok: "✅ verified", corrupt: "❌ CORRUPT — repair before use", missing: "❌ missing" }[f.status] || "not checked yet";
+              return '<p style="margin:8px 0 0"><a class="btn" href="' + f.url + '">Download</a> ' + esc(f.name) + ' <span class="meta">' + mb(f.size) +
+                " · " + badge + '</span><br><code class="meta" style="font-size:12px;word-break:break-all">SHA-256 ' + f.sha256 + "</code></p>";
+            }).join("") + "</div>";
+        }).join("");
+      });
+      html += "<h2>How to use these</h2><ul><li><b>Android app (.apk):</b> copy to the phone (or download it here on the phone), open it, and allow “install unknown apps”.</li>" +
+        "<li><b>Disk image (.iso / .img):</b> use Rufus or Ventoy (Windows) or Raspberry Pi Imager to write it to a USB stick or SD card, then boot from it.</li>" +
+        "<li><b>Windows installer (.exe / .msi):</b> download and double-click.</li>" +
+        "<li><b>Check a download:</b> Windows: <code>certutil -hashfile FILE SHA256</code>. Mac/Linux: <code>shasum -a 256 FILE</code>. It must match the SHA-256 shown here.</li></ul>";
       view.innerHTML = html;
     });
   }

@@ -1,6 +1,7 @@
 """Ark HTTP server. Python standard library only (plus optional libzim)."""
 import json
 import mimetypes
+import re
 import sys
 import time
 from collections import OrderedDict
@@ -11,6 +12,7 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 from . import ai, config
 from .handbook import Handbook, build_index
 from .library import Library
+from .vault import Vault
 
 # Paths phones/laptops probe to detect a "captive portal". Answering them with a
 # redirect makes the device pop up Ark automatically when it joins the hotspot.
@@ -42,13 +44,14 @@ class App:
             build_index()
         self.handbook = Handbook()
         self.library = Library()
+        self.vault = Vault()
         self.cache = LRU()
         self.model = ai.ModelManager()
 
     def search(self, q):
         def run():
             t0 = time.monotonic()
-            hb = self.handbook.search(q, limit=8)
+            hb = self.handbook.search(q, limit=8) + self.vault.search(q)
             lib, timed_out = self.library.search(q)
             return dict(query=q, handbook=hb, library=lib, timed_out=timed_out,
                         ms=round((time.monotonic() - t0) * 1000))
@@ -64,6 +67,8 @@ class App:
                 out.append(lib.pop(0))
         passages = []
         for p in out:
+            if p["source"] == "vault":
+                continue  # book/software listings are not answer material
             if p["source"] != "handbook":  # read article text only for passages the AI will use
                 p = {**p, "text": self.library.text(p["source"], p["path"])}
             if p.get("text"):
@@ -126,6 +131,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.api(path[5:], qs)
             if path.startswith("/zim/"):
                 return self.zim(path[5:])
+            if path.startswith("/vault/"):
+                return self.vault(path[7:])
             return self.static(path)
         except BrokenPipeError:
             pass
@@ -146,6 +153,8 @@ class Handler(BaseHTTPRequestHandler):
         if route.startswith("guide/"):
             g = app.handbook.get_guide(route[6:])
             return self.send_json(g) if g else self.send_json({"error": "not found"}, 404)
+        if route == "vault":
+            return self.send_json(app.vault.summary())
         if route == "library":
             return self.send_json({"books": app.library.list(), "errors": app.library.errors})
         if route == "status":
@@ -192,8 +201,64 @@ class Handler(BaseHTTPRequestHandler):
         _, body, mime = got
         return self.send_bytes(body, mime, cache="max-age=86400")
 
+    def vault(self, rest):
+        kind, _, rest = rest.partition("/")
+        if kind == "read":
+            book_id, _, inner = rest.partition("/")
+            got = self.app.vault.read(book_id, inner)
+            if got is None:
+                return self.send_bytes(b"Not found", "text/plain", 404)
+            if got[0] == "redirect":
+                return self.redirect(f"/vault/read/{quote(book_id)}/{quote(got[1])}")
+            return self.send_bytes(got[1], got[2], cache="max-age=86400")
+        if kind == "file":
+            parts = rest.split("/", 2)
+            p = self.app.vault.file_path(*parts) if len(parts) == 3 else None
+            if not p:
+                return self.send_bytes(b"Not found", "text/plain", 404)
+            return self.send_file(p)
+        return self.send_bytes(b"Not found", "text/plain", 404)
+
+    def send_file(self, p):
+        """Stream a (possibly multi-GB) file, with Range support so downloads can resume."""
+        size = p.stat().st_size
+        start, end, status = 0, size - 1, 200
+        m = re.match(r"bytes=(\d*)-(\d*)$", self.headers.get("Range", ""))
+        if m and (m.group(1) or m.group(2)):
+            if m.group(1):
+                start = int(m.group(1))
+                end = int(m.group(2)) if m.group(2) else size - 1
+            else:
+                start = max(0, size - int(m.group(2)))
+            end = min(end, size - 1)
+            if start > end:
+                self.send_response(416)
+                self.send_header("Content-Range", f"bytes */{size}")
+                self.end_headers()
+                return
+            status = 206
+        self.send_response(status)
+        self.send_header("Content-Type", mimetypes.guess_type(p.name)[0] or "application/octet-stream")
+        self.send_header("Content-Length", str(end - start + 1))
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Disposition", f'attachment; filename="{p.name}"')
+        if status == 206:
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        self.end_headers()
+        if self.command == "HEAD":
+            return
+        with open(p, "rb") as f:
+            f.seek(start)
+            left = end - start + 1
+            while left > 0:
+                chunk = f.read(min(1 << 20, left))
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+                left -= len(chunk)
+
     def static(self, path):
-        if path == "/" or path.startswith(("/guide/", "/school", "/section/", "/library")):
+        if path == "/" or path.startswith(("/guide/", "/school", "/section/", "/library", "/books", "/software")):
             path = "/index.html"  # single-page app routes
         target = (config.WEB_DIR / path.lstrip("/")).resolve()
         if not str(target).startswith(str(config.WEB_DIR.resolve())) or not target.is_file():

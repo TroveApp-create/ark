@@ -41,3 +41,5 @@ details.answers { margin:10px 0; } details.answers summary { cursor:pointer; col
 .chips { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-bottom:8px; }
 .chips button { background:var(--line); color:var(--ink); } .chips button.on { background:var(--accent); color:#fff; }
 @media print { header, footer { display:none; } article.guide { border:0; } }
+.btn.secondary-btn { background:var(--line); color:var(--ink); }
+h2 small { font-weight:400; }

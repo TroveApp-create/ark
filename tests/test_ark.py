@@ -23,6 +23,31 @@ def free_port():
     return p
 
 
+def make_vault(root):
+    """A tiny vault: one zipped Gutenberg-style book and one 3 MB 'installer'."""
+    import hashlib
+    import zipfile
+    book = root / "books" / "pg11"
+    book.mkdir(parents=True)
+    with zipfile.ZipFile(book / "book.zip", "w") as z:
+        z.writestr("11-h/images/cover.jpg", b"\xff\xd8fakejpeg")
+        z.writestr("11-h/11-h.htm", "<html><title>Alice's Adventures in Wonderland</title>"
+                                     '<body><img src="images/cover.jpg">Down the Rabbit-Hole</body></html>')
+    (book / "book.epub").write_bytes(b"PK epub")
+    sw = root / "software" / "ventoy"
+    sw.mkdir(parents=True)
+    (sw / "ventoy-windows.zip").write_bytes(os.urandom(3_000_000))
+
+    def f(p):
+        return dict(name=p.name, size=p.stat().st_size, sha256=hashlib.sha256(p.read_bytes()).hexdigest())
+    (root / "manifest.json").write_text(json.dumps({"items": [
+        dict(id="pg11", kind="books", title="Alice's Adventures in Wonderland", author="Lewis Carroll",
+             shelf="kids", files=[f(book / "book.zip"), f(book / "book.epub")]),
+        dict(id="ventoy", kind="software", title="Ventoy (multi-boot USB maker)", category="Rescue tools",
+             platform="Windows", files=[f(sw / "ventoy-windows.zip")]),
+    ]}))
+
+
 class ArkTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -32,6 +57,8 @@ class ArkTest(unittest.TestCase):
         (data / "zim").mkdir()
         make_test_zim.make(str(data / "zim" / "testbook_en_all_2026-01.zim"), 200)
         (data / "zim" / "broken_2026-01.zim").write_bytes(b"not a zim")  # partial download
+        cls.vault_dir = data / "vault"
+        make_vault(cls.vault_dir)
         cls.port, llm_port = free_port(), free_port()
         env = dict(os.environ, ARK_DATA_DIR=str(data), ARK_PORT=str(cls.port), ARK_HOST="127.0.0.1",
                    ARK_LLM_URL=f"http://127.0.0.1:{llm_port}",
@@ -122,6 +149,39 @@ class ArkTest(unittest.TestCase):
         self.assertEqual(self.get("/../ark/config.py")[0], 404)
         self.assertEqual(self.get("/%2e%2e/ark/config.py")[0], 404)
 
+    def test_book_reads_straight_from_zip(self):
+        v = self.json("/api/vault")
+        book = next(i for i in v["items"] if i["id"] == "pg11")
+        status, headers, _ = self.get(book["read_url"])
+        self.assertEqual((status, headers["Location"]), (302, "/vault/read/pg11/11-h/11-h.htm"))
+        status, headers, body = self.get(headers["Location"])
+        self.assertIn(b"Rabbit-Hole", body)
+        status, headers, body = self.get("/vault/read/pg11/11-h/images/cover.jpg")  # relative image
+        self.assertEqual((status, headers["Content-Type"]), (200, "image/jpeg"))
+        self.assertEqual(self.get("/vault/read/pg11/../../manifest.json")[0], 404)
+
+    def test_software_download_supports_resume(self):
+        url = "/vault/file/software/ventoy/ventoy-windows.zip"
+        status, headers, body = self.get(url)
+        self.assertEqual((status, len(body)), (200, 3_000_000))
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
+        c.request("GET", url, headers={"Range": "bytes=2999000-"})
+        r = c.getresponse()
+        self.assertEqual((r.status, len(r.read())), (206, 1000))
+        self.assertEqual(r.getheader("Content-Range"), "bytes 2999000-2999999/3000000")
+        # only files listed in the manifest are served
+        self.assertEqual(self.get("/vault/file/software/ventoy/../../manifest.json")[0], 404)
+
+    def test_vault_items_show_in_search(self):
+        r = self.json("/api/search?q=alice+wonderland")
+        self.assertTrue(any(x["source"] == "vault" and x["url"] == "/vault/read/pg11/" for x in r["handbook"]))
+
+    def test_hunting_guides_indexed(self):
+        r = self.json("/api/search?q=cast+lead+bullets")
+        self.assertIn("/guide/hunting/bullets-casting-and-reloading", r["handbook"][0]["url"])
+        r = self.json("/api/search?q=how+to+make+a+spear")
+        self.assertIn("/guide/hunting/handmade-weapons", r["handbook"][0]["url"])
+
     def test_ai_starts_on_demand_streams_and_stops_when_idle(self):
         status, _, body = self.get("/api/ask?q=how+to+purify+water")
         text = body.decode()
@@ -141,3 +201,35 @@ class ArkTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VaultToolTest(unittest.TestCase):
+    """scripts/vault.py verify / protect / repair against a real corrupted file."""
+
+    def run_vault(self, root, *args):
+        env = dict(os.environ, ARK_VAULT_DIR=str(root))
+        return subprocess.run([sys.executable, str(ROOT / "scripts" / "vault.py"), *args],
+                              env=env, capture_output=True, text=True)
+
+    def test_detects_and_repairs_corruption(self):
+        import shutil
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            make_vault(root)
+            self.assertEqual(self.run_vault(root, "verify").returncode, 0)
+            if shutil.which("par2"):
+                self.assertEqual(self.run_vault(root, "protect").returncode, 0)
+            target = root / "software" / "ventoy" / "ventoy-windows.zip"
+            data = bytearray(target.read_bytes())
+            data[1_000_000:1_000_100] = b"\0" * 100  # simulate bit rot
+            target.write_bytes(bytes(data))
+            r = self.run_vault(root, "verify")
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("CORRUPT", r.stdout)
+            status = json.loads((root / "manifest.json").read_text())["items"][1]["files"][0]["status"]
+            self.assertEqual(status, "corrupt")
+            if not shutil.which("par2"):
+                self.skipTest("par2 not installed")
+            r = self.run_vault(root, "repair")
+            self.assertIn("repaired and verified", r.stdout, r.stdout + r.stderr)
+            self.assertEqual(self.run_vault(root, "verify").returncode, 0)
