@@ -36,3 +36,26 @@ Science is a way to find out what is true by **testing ideas against the real wo
 2. A testable guess or explanation.
 3. One plant could be different by chance (a bad seed). Use many plants and repeat the test.
 :::
+
+## Quiz
+
+Check what you learned. Press **Check my answers** when you're done.
+
+:::quiz
+? A hypothesis is…
++ a testable guess
+- a proven fact
+- a type of experiment
+? In a fair test you change…
++ only one thing
+- everything at once
+- nothing
+? Why repeat an experiment?
++ One result could be luck
+- To make it slower
+- Because the first was wrong
+? Order: observe → question → ___ → experiment
++ hypothesis
+- conclusion
+- results
+:::

@@ -49,3 +49,26 @@ Computers, the Internet (ARPANET 1969; the World Wide Web around 1990), mobile p
 5. Smallpox.
 6. A long rivalry between the United States and the Soviet Union, with an arms race and competition, but no direct war between them.
 :::
+
+## Quiz
+
+Check what you learned. Press **Check my answers** when you're done.
+
+:::quiz
+? The US Declaration of Independence was in…
+= 1776
+? The first nation founded by formerly enslaved people was…
++ Haiti
+- Brazil
+- Jamaica
+? People first landed on the Moon in…
+= 1969
+? Which disease was eradicated in 1980?
++ smallpox
+- measles
+- flu
+? The Industrial Revolution began in…
++ Britain
+- China
+- Peru
+:::

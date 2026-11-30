@@ -42,3 +42,27 @@
 4. About 3 km (just under 2 miles).
 5. Sedimentary rock.
 :::
+
+## Quiz
+
+Check what you learned. Press **Check my answers** when you're done.
+
+:::quiz
+? Day and night happen because Earth…
++ spins
+- orbits the Sun
+- is tilted
+? Seasons happen because Earth is…
++ tilted
+- spinning faster in summer
+- closer to the Sun in winter
+? Thunder 6 seconds after lightning: about how many km away?
+= 2|2 km
+? Fossils are found in which rock?
++ sedimentary
+- igneous
+- metamorphic
+? Put in order: evaporation, condensation, ___
++ precipitation
+- erosion
+:::

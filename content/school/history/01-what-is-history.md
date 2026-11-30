@@ -42,3 +42,23 @@ Interview the oldest people you know. Ask about their childhood, the work they d
 4. Primary
 5. The writers saw different things, had different reasons for writing, or were on different sides.
 :::
+
+## Quiz
+
+Check what you learned. Press **Check my answers** when you're done.
+
+:::quiz
+? How many years in a century?
+= 100
+? Which is earlier?
++ 500 BCE
+- 100 BCE
+- 100 CE
+? 1950 is in which century?
++ 20th
+- 19th
+- 21st
+? A soldier's diary from the war is a…
++ primary source
+- secondary source
+:::

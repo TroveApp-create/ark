@@ -56,3 +56,31 @@ Every sentence starts with a capital letter and ends with a period (.), question
 4. They're going to fix their roof.
 5. We need flour, salt, and yeast.
 :::
+
+## Quiz
+
+Check what you learned. Press **Check my answers** when you're done.
+
+:::quiz
+? Which word is a verb?
+- tall
++ run
+- river
+? Which word is a noun?
++ hammer
+- quickly
+- under
+? Which sentence is correct?
++ They're fixing their roof.
+- Their fixing there roof.
+- There fixing they're roof.
+? Past tense of "go"
+= went
+? Which is a complete sentence?
++ The dog barked.
+- Because it rained.
+- After dinner.
+? "it's" means…
++ it is
+- belongs to it
+:::

@@ -67,3 +67,28 @@ Read slowly, find the numbers, and ask: am I putting together (add) or taking aw
 :::
 
 Use the **Math Practice** page in School for unlimited practice.
+
+## Quiz
+
+Check what you learned. Press **Check my answers** when you're done.
+
+:::quiz
+? 8 + 7 =
+= 15
+? 14 − 6 =
+= 8
+? 46 + 37 =
+= 83
+? 90 − 45 =
+= 45
+? Which pair makes 10?
++ 3 and 7
+- 4 and 5
+- 2 and 9
+? You have 35 nails and use 18. How many are left?
+= 17
+? To check 72 − 28 = 44, you can add…
++ 44 + 28
+- 44 + 72
+- 72 + 28
+:::

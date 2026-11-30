@@ -29,3 +29,20 @@ History is full of collapses — and of recoveries. The same patterns show up ag
 :::answers
 These are discussion questions. Good answers mention that knowledge lets people restart instead of reinventing everything, that sharing spreads risk (one family's bad harvest doesn't mean starvation), and that fair, agreed rules prevent conflict.
 :::
+
+## Quiz
+
+Check what you learned. Press **Check my answers** when you're done.
+
+:::quiz
+? After Rome fell, who preserved many books?
++ monasteries and scholars
+- nobody
+- only kings
+? Which is the first thing communities need to prevent disease?
++ clean water and sanitation
+- new laws
+? Sharing food helps communities because…
++ one bad harvest doesn't mean starvation
+- it makes food last forever
+:::

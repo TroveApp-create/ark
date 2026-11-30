@@ -58,3 +58,26 @@ Some common words don't follow the rules. Learn them by sight: *the, a, I, to, s
 4. pine, note
 5. (Listen for smooth blending of each word.)
 :::
+
+## Quiz
+
+Check what you learned. Press **Check my answers** when you're done.
+
+:::quiz
+? How many letters are in the English alphabet?
+= 26
+? Which letters are vowels?
++ a, e, i, o, u
+- b, c, d, f, g
+- s, a, t, p, i
+? Blend the sounds /d/ /o/ /g/
+= dog
+? What does "ch" say in "chip"?
++ /ch/
+- /k/
+- /sh/
+? Add magic e to "kit"
+= kite
+? How many sounds are in "ship"?
+= 3
+:::

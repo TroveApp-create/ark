@@ -61,3 +61,26 @@ Two-digit times two-digit (23 × 14): break it up. 23 × 10 = 230, 23 × 4 = 92.
 7. 4 remainder 2
 8. 96 plants
 :::
+
+## Quiz
+
+Check what you learned. Press **Check my answers** when you're done.
+
+:::quiz
+? 6 × 7 =
+= 42
+? 9 × 8 =
+= 72
+? 63 ÷ 9 =
+= 7
+? 25 × 4 =
+= 100
+? 17 ÷ 5 = 3 remainder __
+= 2
+? 5 bags with 6 potatoes each. How many potatoes?
+= 30
+? Multiplication is the same as…
++ adding equal groups
+- taking away
+- sharing
+:::

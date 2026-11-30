@@ -45,3 +45,25 @@ Notice that the earliest civilizations grew along **rivers**: water for crops, f
 4. The first known writing system, from Sumer, pressed into clay with a reed.
 5. Carefully planned cities with drains and sewers.
 :::
+
+## Quiz
+
+Check what you learned. Press **Check my answers** when you're done.
+
+:::quiz
+? Modern humans first appeared in…
++ Africa
+- Europe
+- the Americas
+? The first known writing was…
++ cuneiform
+- the alphabet
+- paper
+? Early civilizations grew near…
++ rivers
+- deserts
+- mountaintops
+? Farming let people…
++ settle in one place and store food
+- stop needing water
+:::

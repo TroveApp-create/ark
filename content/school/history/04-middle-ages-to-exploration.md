@@ -44,3 +44,27 @@ A "rebirth" of art and learning in Europe, starting in Italy: **Leonardo da Vinc
 4. Workers were scarce, so they could demand higher pay and more freedom.
 5. Books became cheap and fast to make, so knowledge and ideas spread widely and more people learned to read.
 :::
+
+## Quiz
+
+Check what you learned. Press **Check my answers** when you're done.
+
+:::quiz
+? The Black Death struck Europe in…
++ 1347–1351
+- 1492
+- 1776
+? "Quarantine" comes from the Italian for…
++ 40 days
+- sickness
+- closed door
+? Gutenberg's printing press made books…
++ cheap and fast to make
+- illegal
+? Columbus crossed the Atlantic in…
+= 1492
+? Mansa Musa ruled…
++ the Mali Empire
+- the Mongol Empire
+- Rome
+:::

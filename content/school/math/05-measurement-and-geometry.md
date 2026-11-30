@@ -57,3 +57,26 @@ The **3-4-5 triangle**: if two sides are 3 and 4, and the long side is exactly 5
 5. 0.5 m³ = 500 liters
 6. Yes: 36 + 64 = 100 = 10²
 :::
+
+## Quiz
+
+Check what you learned. Press **Check my answers** when you're done.
+
+:::quiz
+? How many centimeters in 1 meter?
+= 100
+? Perimeter of a rectangle 6 m by 2 m (in m)?
+= 16
+? Area of a rectangle 6 m by 2 m (in m²)?
+= 12
+? How many liters are in 1 cubic meter?
+= 1000|1,000
+? A triangle's angles add up to…
+- 90°
++ 180°
+- 360°
+? Sides 3, 4 and 5 make a…
++ right angle (square corner)
+- circle
+- straight line
+:::

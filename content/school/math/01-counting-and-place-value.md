@@ -45,3 +45,27 @@ That means 3 hundreds + 4 tens + 5 ones = 300 + 40 + 5.
 5. 9, 19, 91, 109
 6. 36 < 63
 :::
+
+## Quiz
+
+Check what you learned. Press **Check my answers** when you're done.
+
+:::quiz
+? Count by 10s: 10, 20, 30, __
+= 40
+? Which number is bigger?
+- 58
++ 85
+? What is the value of the 3 in 347?
+- 3
+- 30
++ 300
+? 4 tens and 7 ones is…
+= 47
+? Which sign makes this true: 52 __ 25
++ >
+- <
+- =
+? What number comes just before 100?
+= 99
+:::

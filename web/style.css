@@ -72,3 +72,9 @@ body.os header { top:38px; }
 #map { height:70vh; min-height:360px; border-radius:12px; border:1px solid var(--line); }
 .maptools { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
 .maptools select { font-size:15px; padding:9px; border-radius:10px; border:2px solid var(--line); background:var(--card); color:var(--ink); }
+.quiz { background:var(--bg); border:2px solid var(--accent); border-radius:14px; padding:6px 16px 10px; margin:20px 0; }
+.qq { border-bottom:1px solid var(--line); padding:4px 0 10px; }
+.qo { display:block; padding:6px 4px; cursor:pointer; }
+.qa { font-size:17px; padding:8px; border:2px solid var(--line); border-radius:8px; background:var(--card); color:var(--ink); width:220px; }
+.qf.good { color:#27ae60; font-weight:700; } .qf.bad { color:#c0392b; font-weight:700; }
+@media print { .quiz button, .qf, .qscore { display:none; } }

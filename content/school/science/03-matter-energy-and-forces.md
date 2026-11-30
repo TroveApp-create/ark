@@ -58,3 +58,29 @@ They make work easier by trading distance for force:
 4. A wedge.
 5. A longer lever arm means you need less force to lift the same weight.
 :::
+
+## Quiz
+
+Check what you learned. Press **Check my answers** when you're done.
+
+:::quiz
+? Water boils at sea level at…
+- 50 °C
++ 100 °C
+- 0 °C
+? Burning wood is a…
++ chemical change
+- physical change
+? Heat from the sun reaches us by…
++ radiation
+- conduction
+- convection
+? A crowbar is a…
++ lever
+- pulley
+- screw
+? Which is a gas?
++ steam
+- ice
+- water
+:::

@@ -60,6 +60,21 @@
         }
         out.push((ordered ? "<ol>" : "<ul>") + items.join("") + (ordered ? "</ol>" : "</ul>")); continue;
       }
+      if (/^:::quiz/.test(l)) {
+        // ? question / + right choice / - wrong choice / = typed answer (alternatives with |)
+        var qs = [], cur = null; i++;
+        while (i < lines.length && !/^:::/.test(lines[i])) {
+          var t = lines[i++], m = t.match(/^([?+\-=])\s*(.*)$/);
+          if (!m) continue;
+          if (m[1] === "?") { cur = { q: m[2], opts: [], typed: null }; qs.push(cur); }
+          else if (cur && m[1] === "=") cur.typed = m[2].split("|").map(function (x) { return x.trim().toLowerCase(); });
+          else if (cur) cur.opts.push({ t: m[2], ok: m[1] === "+" });
+        }
+        i++;
+        var qid = "q" + Math.random().toString(36).slice(2, 8);
+        out.push('<div class="quiz" data-quiz="' + encodeURIComponent(JSON.stringify(qs)) + '" id="' + qid + '"></div>');
+        continue;
+      }
       if (/^:::answers/.test(l)) {
         var a = []; i++;
         while (i < lines.length && !/^:::/.test(lines[i])) a.push(lines[i++]);
@@ -74,4 +89,40 @@
     return out.join("\n");
   }
   window.renderMarkdown = render;
+  // turn quiz placeholders into interactive quizzes (call after inserting rendered HTML)
+  window.activateQuizzes = function (root, key) {
+    [].forEach.call(root.querySelectorAll(".quiz"), function (box, n) {
+      var qs = JSON.parse(decodeURIComponent(box.dataset.quiz)), store = "quiz:" + key + ":" + n;
+      function shuffle(a) { return a.map(function (x) { return [Math.random(), x]; }).sort().map(function (x) { return x[1]; }); }
+      var best = localStorage.getItem(store);
+      box.innerHTML = '<h3>✏️ Quiz' + (best ? ' <small class="meta">best: ' + best + "</small>" : "") + "</h3>" + qs.map(function (q, k) {
+        var body = q.typed ? '<input class="qa" autocomplete="off">' :
+          shuffle(q.opts).map(function (o) { return '<label class="qo"><input type="radio" name="' + box.id + k + '" value="' + (o.ok ? 1 : 0) + '"> ' + esc(o.t) + "</label>"; }).join("");
+        return '<div class="qq" data-k="' + k + '"><p><b>' + (k + 1) + ".</b> " + esc(q.q) + "</p>" + body + '<div class="qf"></div></div>';
+      }).join("") + '<p><button class="qcheck">Check my answers</button> <button class="secondary qretry">Try again</button></p><p class="qscore"></p>';
+      box.querySelector(".qcheck").onclick = function () {
+        var right = 0;
+        [].forEach.call(box.querySelectorAll(".qq"), function (el) {
+          var q = qs[+el.dataset.k], ok, fb = el.querySelector(".qf");
+          if (q.typed) {
+            var v = el.querySelector(".qa").value.trim().toLowerCase().replace(/\s+/g, " ");
+            ok = q.typed.indexOf(v) >= 0;
+            fb.textContent = ok ? "✅" : "❌ Answer: " + q.typed[0];
+          } else {
+            var c = el.querySelector("input:checked");
+            ok = !!c && c.value === "1";
+            fb.textContent = ok ? "✅" : "❌ Answer: " + q.opts.filter(function (o) { return o.ok; })[0].t;
+          }
+          fb.className = "qf " + (ok ? "good" : "bad");
+          right += ok;
+        });
+        var score = right + " / " + qs.length, pct = Math.round(100 * right / qs.length);
+        box.querySelector(".qscore").innerHTML = "<b>Score: " + score + " (" + pct + "%)</b> " + (pct === 100 ? "🌟 Perfect!" : pct >= 80 ? "👍 Great job!" : pct >= 50 ? "Good try — read the lesson again and retry." : "Read the lesson again, then try once more.");
+        var prev = localStorage.getItem(store);
+        if (!prev || right > +prev.split(" / ")[0]) localStorage.setItem(store, score);
+      };
+      box.querySelector(".qretry").onclick = function () { window.activateQuizzes(box.parentNode, key); };
+    });
+  };
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 })();

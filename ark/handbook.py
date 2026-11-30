@@ -40,7 +40,7 @@ def parse_guide(path: Path, content_dir: Path, lang="en"):
 
     sections, heading, buf = [], "Overview", []
     for line in text.splitlines():
-        if line.startswith("# ") or line.startswith("!["):
+        if line.startswith("# ") or line.startswith("![") or line[:2] in ("? ", "+ ", "= ") or line == ":::quiz":
             continue
         if line.startswith(("## ", "### ")):  # sub-headings get their own search entry too
             if "".join(buf).strip():

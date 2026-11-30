@@ -51,3 +51,28 @@ Democracy, written law, philosophy, mathematics and geometry, medicine, paper, w
 4. Ancient India.
 5. A network of trade routes linking China, Central Asia, the Middle East, and Europe.
 :::
+
+## Quiz
+
+Check what you learned. Press **Check my answers** when you're done.
+
+:::quiz
+? Athenian democracy began around…
++ 508 BCE
+- 1776 CE
+- 1000 CE
+? Roman aqueducts carried…
++ water
+- soldiers
+- grain
+? Which dynasty invented paper?
++ Han
+- Qin
+- Shang
+? The idea of zero as a number came from…
++ India
+- Rome
+- Greece
+? The Western Roman Empire fell in…
+= 476|476 ce
+:::

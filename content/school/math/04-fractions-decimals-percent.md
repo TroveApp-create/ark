@@ -67,3 +67,29 @@ Recipes (1/2 cup), measuring wood (3/8 inch), mixing (2% salt for fermenting), d
 6. 25; 75
 7. 3/8 cup
 :::
+
+## Quiz
+
+Check what you learned. Press **Check my answers** when you're done.
+
+:::quiz
+? Which fraction is bigger?
++ 1/3
+- 1/5
+? Simplify 4/8
+= 1/2
+? 1/4 + 1/4 =
+= 1/2|2/4
+? 0.5 as a percent is…
+- 5%
++ 50%
+- 0.5%
+? 10% of 60 =
+= 6
+? 1/2 of 18 =
+= 9
+? Which is the same as 3/4?
++ 0.75
+- 0.34
+- 3.4
+:::

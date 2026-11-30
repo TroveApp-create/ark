@@ -59,3 +59,22 @@ Numbers below zero (temperatures in winter, debts). On a number line, they are t
 6. 3
 7. 10 km
 :::
+
+## Quiz
+
+Check what you learned. Press **Check my answers** when you're done.
+
+:::quiz
+? x + 4 = 10. x =
+= 6
+? 3y = 27. y =
+= 9
+? 2a + 1 = 11. a =
+= 5
+? 3 + 4 × 2 =
+= 11
+? −6 + 10 =
+= 4
+? Distance = speed × time. 6 km/h for 3 hours = ? km
+= 18
+:::

@@ -43,3 +43,28 @@ Bacteria, viruses, and fungi are tiny living things (viruses are on the border).
 4. They break down dead things and return nutrients to the soil so new plants can grow.
 5. No — spiders have 8 legs and two body parts; insects have 6 legs and three body parts.
 :::
+
+## Quiz
+
+Check what you learned. Press **Check my answers** when you're done.
+
+:::quiz
+? Plants make food using sunlight, water and…
++ carbon dioxide
+- oxygen
+- soil only
+? Which animal is a herbivore?
++ rabbit
+- wolf
+- hawk
+? How many legs does an insect have?
+= 6|six
+? Decomposers…
++ break down dead things into nutrients
+- make sunlight
+- hunt other animals
+? Which is NOT a living thing?
++ a rock
+- a mushroom
+- a tree
+:::

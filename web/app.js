@@ -156,6 +156,7 @@
       else if (arkLang() !== "en" && g.lang === "en" && !orig && g.category !== "emergency") note = '<p class="meta mt-note">🌐 ' + T("Not translated into your language yet — showing English.") + "</p>";
       view.innerHTML = '<p><a href="' + back + '">' + T("← Back") + '</a> · <a href="#" onclick="print();return false">' + T("Print") + '</a></p>' + note +
         '<article class="guide"' + (g.lang === "ar" ? ' dir="rtl"' : "") + ">" + renderMarkdown(g.body) + "</article>";
+      activateQuizzes(view, slug);
       if (location.hash) { var el = document.getElementById(location.hash.slice(1)); if (el) el.scrollIntoView(); }
       // credit downloaded photos (photographer + license from Wikimedia Commons)
       if (view.querySelector('img[src^="/media/photos/"]')) getJSON("/media/photos/credits.json").then(function (cr) {

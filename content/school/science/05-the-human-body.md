@@ -33,3 +33,27 @@
 4. The skull.
 5. Protein: beans, eggs, meat, fish, nuts. Vitamin C: oranges, berries, potatoes, peppers, greens.
 :::
+
+## Quiz
+
+Check what you learned. Press **Check my answers** when you're done.
+
+:::quiz
+? Which organ pumps blood?
++ heart
+- lungs
+- stomach
+? Most nutrients are absorbed in the…
++ small intestine
+- large intestine
+- mouth
+? What protects the brain?
++ skull
+- ribs
+? Which prevents scurvy?
++ vitamin C
+- vitamin D
+- salt
+? How many bones in an adult body?
+= 206
+:::

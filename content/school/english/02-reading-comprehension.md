@@ -44,3 +44,26 @@ Reading is understanding, not only saying the words. Good readers ask questions 
 ## Keep reading every day
 
 Read aloud together, take turns, and talk about what you read. Search the Library for **Project Gutenberg** or **Wikibooks** for thousands of free books, and **Simple English Wikipedia** for easy-to-read articles.
+
+## Quiz
+
+Check what you learned. Press **Check my answers** when you're done.
+
+:::quiz
+? The main idea of a story is…
++ the one big thing it is about
+- the first word
+- the longest sentence
+? Which is a FACT?
++ Water freezes at 0 °C.
+- Pizza is the best food.
+- Winter is boring.
+? In the story about Ana, why did the village need water?
++ The well had gone dry.
+- The river flooded.
+- It was raining.
+? A word you don't know: what should you try first?
++ Read the sentence again and look for clues
+- Skip the whole page
+- Stop reading
+:::

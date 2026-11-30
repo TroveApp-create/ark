@@ -44,3 +44,28 @@ A paragraph is about **one idea**:
 :::answers
 These are open writing tasks. Check for: a clear topic sentence, details that support it, steps in a sensible order, capitals and end punctuation, and a reader who understands it.
 :::
+
+## Quiz
+
+Check what you learned. Press **Check my answers** when you're done.
+
+:::quiz
+? A paragraph should be about…
++ one main idea
+- many different ideas
+? The sentence that tells the main idea of a paragraph is the…
++ topic sentence
+- closing sentence
+- title
+? Good instructions are written…
++ as numbered steps in order
+- as one long sentence
+- in any order
+? Which verb is stronger?
++ sprinted
+- went
+? What comes after drafting?
++ revising
+- planning
+- choosing a topic
+:::
