@@ -182,6 +182,11 @@ PRESETS = {
         dict(query='title:("FM 5-125") AND title:(rigging)'),
         dict(query='title:("FM 5-34") AND title:(engineer)'),
     ]),
+    "fuel-and-energy": dict(category="Field manuals & handbooks", queries=[
+        dict(query='title:("wood gas generator") AND title:(emergency OR FEMA OR simplified)'),
+        dict(query='title:("generator gas") AND title:(gasifier OR swedish)'),
+        dict(query='title:("small scale fuel alcohol") OR title:("fuel from farms")'),
+    ]),
     "usda-food": dict(category="Field manuals & handbooks", queries=[
         dict(query='title:("complete guide to home canning")'),
         dict(query='title:("farmers bulletin") AND title:(drying fruits vegetables)'),

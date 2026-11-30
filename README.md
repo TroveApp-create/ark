@@ -128,6 +128,7 @@ $V maps Us_texas_northamerica         # OsmAnd offline GPS maps for your region(
 $V preset survival-manuals            # US Army survival/first-aid/rigging manuals,
                                       # Where There Is No Doctor, and more from archive.org
 $V preset usda-food                   # USDA canning, drying, and gardening guides
+$V preset fuel-and-energy             # FEMA wood gas generator plans, fuel alcohol manuals
 $V search "solar cooker plans"        # search archive.org
 $V archive <identifier> --glob '*.pdf'   # save any archive.org item
 $V protect                            # add 10% PAR2 repair data to every file
