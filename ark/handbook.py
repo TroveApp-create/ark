@@ -39,10 +39,10 @@ def parse_guide(path: Path, content_dir: Path):
     for line in text.splitlines():
         if line.startswith("# ") or line.startswith("!["):
             continue
-        if line.startswith("## "):
+        if line.startswith(("## ", "### ")):  # sub-headings get their own search entry too
             if "".join(buf).strip():
                 sections.append((heading, "\n".join(buf).strip()))
-            heading, buf = line[3:].strip(), []
+            heading, buf = line.lstrip("#").strip(), []
         else:
             buf.append(line)
     if "".join(buf).strip():
