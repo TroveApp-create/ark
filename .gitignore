@@ -5,3 +5,4 @@ llama.cpp/
 venv/
 wheels/
 os/build/
+data/pylib/

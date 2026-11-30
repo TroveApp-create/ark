@@ -12,6 +12,8 @@ Environment=ARK_LLM_IDLE_STOP_S=600
 # Keep everything current whenever there's internet (code, library, vault, drugs)
 Environment=ARK_AUTO_UPDATE=on
 Environment=ARK_AUTO_LIBRARY=standard
+# Translate every guide into all of Ark's languages (needs internet once for the translator)
+Environment=ARK_LANGUAGES=all
 # While the GitHub repo is private, updates need a token (read-only is enough):
 #Environment=ARK_GITHUB_TOKEN=github_pat_...
 ExecStart=/opt/ark/venv/bin/python -m ark

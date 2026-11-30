@@ -56,14 +56,14 @@ class App:
         self.cache = LRU()
         self.model = ai.ModelManager()
 
-    def search(self, q):
+    def search(self, q, lang="en"):
         def run():
             t0 = time.monotonic()
-            hb = self.handbook.search(q, limit=8) + self.drugs.as_results(q) + self.vault.search(q)
+            hb = self.handbook.search(q, limit=8, lang=lang) + self.drugs.as_results(q) + self.vault.search(q)
             lib, timed_out = self.library.search(q)
             return dict(query=q, handbook=hb, library=lib, timed_out=timed_out,
                         ms=round((time.monotonic() - t0) * 1000))
-        return self.cache.get_or(q.strip().lower(), run)
+        return self.cache.get_or((q.strip().lower(), lang), run)
 
     def passages_for(self, res, n):
         """Interleave the best Handbook and library hits for the AI's context."""
@@ -88,12 +88,17 @@ def strip_text(results):
     return [{k: v for k, v in r.items() if k not in ("text", "path")} for r in results]
 
 
+LANGS = {"en", "es", "fr", "pt", "de", "zh", "ar", "hi", "ru", "vi"}
+
+
 def index_is_stale():
-    """Rebuild the Handbook index when guides were added or changed (e.g. by an update)."""
+    """Rebuild the Handbook index when guides or translations were added or changed."""
     if not config.INDEX_PATH.exists():
         return True
     built = config.INDEX_PATH.stat().st_mtime
-    return any(p.stat().st_mtime > built for p in config.CONTENT_DIR.rglob("*.md"))
+    trans = config.DATA_DIR / "translations"
+    files = list(config.CONTENT_DIR.rglob("*.md")) + (list(trans.rglob("*.md")) if trans.exists() else [])
+    return any(p.stat().st_mtime > built for p in files)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -195,19 +200,21 @@ class Handler(BaseHTTPRequestHandler):
 
     def api(self, route, qs):
         q = (qs.get("q") or [""])[0].strip()[:300]
+        lang = (qs.get("lang") or ["en"])[0]
+        lang = lang if lang in LANGS else "en"
         app = self.app
         if route == "search":
             if not q:
                 return self.send_json({"error": "missing q"}, 400)
-            res = app.search(q)
+            res = app.search(q, lang)
             return self.send_json({**res, "handbook": strip_text(res["handbook"]),
                                    "library": strip_text(res["library"])})
         if route == "ask":
-            return self.ask(q)
+            return self.ask(q, lang)
         if route == "guides":
-            return self.send_json(app.handbook.list_guides())
+            return self.send_json(app.handbook.list_guides(lang))
         if route.startswith("guide/"):
-            g = app.handbook.get_guide(route[6:])
+            g = app.handbook.get_guide(route[6:], "en" if qs.get("orig") else lang)
             return self.send_json(g) if g else self.send_json({"error": "not found"}, 404)
         if route.startswith("drugs"):
             return self.drugs_api(route[5:], qs, q)
@@ -245,7 +252,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(d) if d else self.send_json({"error": "not found"}, 404)
         return self.send_json({"error": "unknown endpoint"}, 404)
 
-    def ask(self, q):
+    def ask(self, q, lang="en"):
         """Server-Sent Events: sources first, then streamed answer tokens."""
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
@@ -258,14 +265,14 @@ class Handler(BaseHTTPRequestHandler):
 
         if not q:
             return event("error", "Type a question first.")
-        res = self.app.search(q)
+        res = self.app.search(q, lang)
         passages = self.app.passages_for(res, config.LLM_CONTEXT_PASSAGES)
         event("sources", [{"title": p["title"], "url": p["url"],
                            "source_title": p["source_title"]} for p in passages])
         if not passages:
             return event("error", "Nothing in the library matched. Try different words.")
         try:
-            for kind, chunk in self.app.model.answer(q, passages):
+            for kind, chunk in self.app.model.answer(q, passages, lang):
                 event(kind, chunk)
             event("done", "")
         except (OSError, RuntimeError):
@@ -348,7 +355,7 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_bytes(target.read_bytes(), ctype, cache=cache)
 
     def static(self, path):
-        if path == "/" or path.startswith(("/guide/", "/school", "/section/", "/library", "/books", "/software", "/drugs", "/updates")):
+        if path == "/" or path.startswith(("/guide/", "/school", "/section/", "/library", "/books", "/software", "/drugs", "/updates", "/emergency")):
             path = "/index.html"  # single-page app routes
         target = (config.WEB_DIR / path.lstrip("/")).resolve()
         if not str(target).startswith(str(config.WEB_DIR.resolve())) or not target.is_file():

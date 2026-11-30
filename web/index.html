@@ -12,11 +12,13 @@
   <a href="/" class="brand" data-link>⛵ Ark</a>
   <form id="search-form" role="search">
     <input id="q" name="q" type="search" placeholder="Ask anything: how to purify water, fractions, wiring a solar panel…" autocomplete="off" aria-label="Search">
-    <button type="submit">Search</button>
+    <button type="submit" id="search-btn">Search</button>
   </form>
+  <select id="lang" aria-label="Language" title="Language"></select>
 </header>
 <main id="view"></main>
-<footer>Works with no internet. Everything here is stored on this device. <span id="status"></span></footer>
+<footer><span id="foot">Works with no internet. Everything here is stored on this device.</span> <span id="status"></span></footer>
+<script src="/i18n.js"></script>
 <script src="/md.js"></script>
 <script src="/app.js"></script>
 </body>

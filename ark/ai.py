@@ -22,13 +22,18 @@ SYSTEM_PROMPT = (
 )
 
 
-def build_messages(question, passages):
+LANG_NAMES = {"es": "Spanish", "fr": "French", "pt": "Portuguese", "de": "German", "zh": "Chinese",
+              "ar": "Arabic", "hi": "Hindi", "ru": "Russian", "vi": "Vietnamese"}
+
+
+def build_messages(question, passages, lang="en"):
     blocks = []
     for i, p in enumerate(passages, 1):
         text = (p.get("text") or "")[: config.LLM_PASSAGE_CHARS]
         blocks.append(f"[{i}] {p['title']} ({p['source_title']})\n{text}")
     user = "Sources:\n\n" + "\n\n".join(blocks) + f"\n\nQuestion: {question}"
-    return [{"role": "system", "content": SYSTEM_PROMPT},
+    system = SYSTEM_PROMPT + (f" Write your answer in {LANG_NAMES[lang]}." if lang in LANG_NAMES else "")
+    return [{"role": "system", "content": system},
             {"role": "user", "content": user}]
 
 
@@ -102,7 +107,7 @@ class ModelManager:
             if self.proc and self.active == 0 and idle > config.LLM_IDLE_STOP_S:
                 self.stop()
 
-    def answer(self, question, passages):
+    def answer(self, question, passages, lang="en"):
         """Yield ("status", msg) while loading, then ("token", text) chunks."""
         self.active += 1
         try:
@@ -110,7 +115,7 @@ class ModelManager:
                 yield ("status", "Waking up the AI model (takes a few seconds after it has been idle)…")
                 if not self.ensure_running():
                     raise RuntimeError("AI model could not start")
-            for chunk in stream_answer(question, passages):
+            for chunk in stream_answer(question, passages, lang):
                 self.last_used = time.monotonic()
                 yield ("token", chunk)
         finally:
@@ -118,10 +123,10 @@ class ModelManager:
             self.last_used = time.monotonic()
 
 
-def stream_answer(question, passages):
+def stream_answer(question, passages, lang="en"):
     """Yield text chunks from the model."""
     body = json.dumps({
-        "messages": build_messages(question, passages),
+        "messages": build_messages(question, passages, lang),
         "stream": True,
         "max_tokens": config.LLM_MAX_TOKENS,
         "temperature": 0.2,

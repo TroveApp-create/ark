@@ -3,30 +3,42 @@
   var view = document.getElementById("view");
   var qInput = document.getElementById("q");
   var STATUS = { ai: false, books: 0 };
+  // translate the fixed parts of the page and fill the language picker
+  qInput.placeholder = T("Ask anything: how to purify water, fractions, wiring a solar panel…");
+  document.getElementById("search-btn").textContent = T("Search");
+  document.getElementById("foot").textContent = T("Works with no internet. Everything here is stored on this device.");
+  (function () {
+    var sel = document.getElementById("lang");
+    sel.innerHTML = Object.keys(ARK_LANGS).map(function (k) {
+      return '<option value="' + k + '"' + (k === arkLang() ? " selected" : "") + ">🌐 " + ARK_LANGS[k].name + "</option>";
+    }).join("");
+    sel.onchange = function () { setArkLang(sel.value); location.reload(); };
+  })();
   var GUIDES = null;
 
   var SECTIONS = [
-    { id: "survival", icon: "🔥", name: "Survival", desc: "Fire, shelter, water, food, knots, navigation" },
-    { id: "medical", icon: "🩹", name: "First Aid & Health", desc: "Bleeding, CPR, burns, illness, sanitation, medicines" },
-    { id: "drugs", icon: "💊", name: "Drug Reference", desc: "Official labels for thousands of medicines: doses, warnings, interactions", href: "/drugs" },
-    { id: "build", icon: "🔨", name: "Build", desc: "Tools, framing a small home, roofs, cabins" },
-    { id: "utilities", icon: "⚡", name: "Power & Plumbing", desc: "Solar and electricity, water systems, plumbing" },
-    { id: "hunting", icon: "🏹", name: "Hunting & Defense", desc: "Spears, bows, slings, knives, bullet casting and reloading" },
-    { id: "school", icon: "🎒", name: "School", desc: "Math, English, science, and history lessons for kids", href: "/school" },
-    { id: "books", icon: "📖", name: "Books", desc: "Stories and classics for every age, from picture books to adults", href: "/books" },
-    { id: "software", icon: "💾", name: "Software Vault", desc: "GPS apps, maps, operating systems, rescue tools — checked for corruption", href: "/software" },
-    { id: "library", icon: "📚", name: "Library", desc: "Wikipedia and the full offline reference shelf", href: "/library" }
+    { id: "survival", icon: "🔥", name: T("Survival"), desc: T("Fire, shelter, water, food, knots, navigation") },
+    { id: "medical", icon: "🩹", name: T("First Aid & Health"), desc: T("Bleeding, CPR, burns, illness, sanitation, medicines") },
+    { id: "drugs", icon: "💊", name: T("Drug Reference"), desc: T("Official labels for thousands of medicines: doses, warnings, interactions"), href: "/drugs" },
+    { id: "build", icon: "🔨", name: T("Build"), desc: T("Tools, framing a small home, roofs, cabins") },
+    { id: "utilities", icon: "⚡", name: T("Power & Plumbing"), desc: T("Solar and electricity, water systems, plumbing") },
+    { id: "hunting", icon: "🏹", name: T("Hunting & Defense"), desc: T("Spears, bows, slings, knives, bullet casting and reloading") },
+    { id: "school", icon: "🎒", name: T("School"), desc: T("Math, English, science, and history lessons for kids"), href: "/school" },
+    { id: "books", icon: "📖", name: T("Books"), desc: T("Stories and classics for every age, from picture books to adults"), href: "/books" },
+    { id: "software", icon: "💾", name: T("Software Vault"), desc: T("GPS apps, maps, operating systems, rescue tools — checked for corruption"), href: "/software" },
+    { id: "library", icon: "📚", name: T("Library"), desc: T("Wikipedia and the full offline reference shelf"), href: "/library" }
   ];
   var SUBJECTS = [
-    { id: "math", icon: "➗", name: "Math" },
-    { id: "english", icon: "📖", name: "English" },
-    { id: "science", icon: "🔬", name: "Science" },
-    { id: "history", icon: "🏛️", name: "History" }
+    { id: "math", icon: "➗", name: T("Math") },
+    { id: "english", icon: "📖", name: T("English") },
+    { id: "science", icon: "🔬", name: T("Science") },
+    { id: "history", icon: "🏛️", name: T("History") }
   ];
 
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function getJSON(url) { return fetch(url).then(function (r) { return r.json(); }); }
-  function guides() { return GUIDES ? Promise.resolve(GUIDES) : getJSON("/api/guides").then(function (g) { return (GUIDES = g); }); }
+  function L() { return "lang=" + arkLang(); }
+  function guides() { return GUIDES ? Promise.resolve(GUIDES) : getJSON("/api/guides?" + L()).then(function (g) { return (GUIDES = g); }); }
 
   function go(url, replace) {
     history[replace ? "replaceState" : "pushState"]({}, "", url);
@@ -57,6 +69,7 @@
     if (p === "/books") return showBooks();
     if (p === "/drugs") return showDrugs();
     if (p === "/updates") return showUpdates();
+    if (p === "/emergency") return showGuide("emergency/" + arkLang());
     if (p.indexOf("/drugs/") === 0) return showDrug(p.slice(7));
     if (p === "/software") return showSoftware();
     return showHome();
@@ -65,17 +78,19 @@
   // ---------- Home ----------
   function showHome() {
     document.title = "Ark — Offline Library";
-    view.innerHTML = "<h1>What do you need to know?</h1>" +
-      '<p class="meta">Search above, or pick a section. Everything works without internet.</p>' +
+    view.innerHTML = "<h1>" + T("What do you need to know?") + "</h1>" +
+      '<p class="meta">' + T("Search above, or pick a section. Everything works without internet.") + '</p>' +
       '<div class="grid">' + SECTIONS.map(function (s) {
         return '<a class="tile" href="' + (s.href || "/section/" + s.id) + '"><span class="icon">' + s.icon +
           "</span><b>" + s.name + "</b><small>" + s.desc + "</small></a>";
       }).join("") + "</div>" +
-      "<h2>Start here in an emergency</h2><div class=\"grid\">" +
-      [["medical/first-aid", "🩸", "Stop bleeding, CPR, shock"],
-       ["survival/water", "💧", "Find and purify water"],
-       ["survival/fire", "🔥", "Start a fire"],
-       ["survival/shelter", "⛺", "Build a shelter, pitch a tent"]].map(function (x) {
+      "<h2>" + T("Start here in an emergency") + "</h2><div class=\"grid\">" +
+      '<a class="tile emergency" href="/emergency"><span class="icon">🆘</span><b>' + T("Emergency card") + "</b><small>" +
+        T("The most important life-saving steps, in your language") + "</small></a>" +
+      [["medical/first-aid", "🩸", T("Stop bleeding, CPR, shock")],
+       ["survival/water", "💧", T("Find and purify water")],
+       ["survival/fire", "🔥", T("Start a fire")],
+       ["survival/shelter", "⛺", T("Build a shelter, pitch a tent")]].map(function (x) {
         return '<a class="tile" href="/guide/' + x[0] + '"><span class="icon">' + x[1] + "</span><b>" + x[2] + "</b></a>";
       }).join("") + "</div>";
   }
@@ -87,16 +102,16 @@
   }
   function search(q) {
     document.title = q + " — Ark";
-    view.innerHTML = '<p class="meta">Searching…</p>';
-    getJSON("/api/search?q=" + encodeURIComponent(q)).then(function (res) {
+    view.innerHTML = '<p class="meta">' + T("Searching…") + '</p>';
+    getJSON("/api/search?q=" + encodeURIComponent(q) + "&" + L()).then(function (res) {
       var html = "";
-      if (STATUS.ai) html += '<div id="ai"><button id="ask-btn">✨ Write me an answer from these sources</button></div>';
+      if (STATUS.ai) html += '<div id="ai"><button id="ask-btn">✨ ' + T("Write me an answer from these sources") + '</button></div>';
       var groups = {};
       res.handbook.forEach(function (r) { (groups[r.source_title] = groups[r.source_title] || []).push(r); });
       res.library.forEach(function (r) { (groups[r.source_title] = groups[r.source_title] || []).push(r); });
       Object.keys(groups).forEach(function (g) { html += '<div class="src">' + esc(g) + "</div>" + groups[g].map(resultHTML).join(""); });
-      if (!res.handbook.length && !res.library.length) html += "<p>No matches. Try simpler or different words.</p>";
-      html += '<p class="meta">' + (res.handbook.length + res.library.length) + " results in " + res.ms + " ms" +
+      if (!res.handbook.length && !res.library.length) html += "<p>" + T("No matches. Try simpler or different words.") + "</p>";
+      html += '<p class="meta">' + (res.handbook.length + res.library.length) + " " + T("results in") + " " + res.ms + " ms" +
         (res.timed_out.length ? " · skipped slow sources: " + esc(res.timed_out.join(", ")) : "") + "</p>";
       view.innerHTML = html;
       var btn = document.getElementById("ask-btn");
@@ -105,9 +120,9 @@
   }
   function ask(q) {
     var box = document.getElementById("ai");
-    box.innerHTML = '<div class="answer"><div class="label">AI answer (check the sources below; the AI can make mistakes)</div><span id="ans">Thinking…</span></div>';
+    box.innerHTML = '<div class="answer"><div class="label">' + T("AI answer (check the sources below; the AI can make mistakes)") + '</div><span id="ans">Thinking…</span></div>';
     var ans = document.getElementById("ans"), first = true;
-    var es = new EventSource("/api/ask?q=" + encodeURIComponent(q));
+    var es = new EventSource("/api/ask?q=" + encodeURIComponent(q) + "&" + L());
     es.addEventListener("status", function (e) { ans.textContent = JSON.parse(e.data); });
     es.addEventListener("token", function (e) { if (first) { ans.textContent = ""; first = false; } ans.textContent += JSON.parse(e.data); });
     es.addEventListener("done", function () { es.close(); });
@@ -129,11 +144,16 @@
     });
   }
   function showGuide(slug) {
-    getJSON("/api/guide/" + slug).then(function (g) {
+    var orig = new URLSearchParams(location.search).get("orig");
+    getJSON("/api/guide/" + slug + "?" + L() + (orig ? "&orig=1" : "")).then(function (g) {
       if (g.error) { view.innerHTML = "<p>Guide not found.</p>"; return; }
       document.title = g.title + " — Ark";
-      var back = g.category === "school" ? "/school/" + slug.split("/")[1] : "/section/" + g.category;
-      view.innerHTML = '<p><a href="' + back + '">← Back</a> · <a href="#" onclick="print();return false">Print</a></p><article class="guide">' + renderMarkdown(g.body) + "</article>";
+      var back = g.category === "school" ? "/school/" + slug.split("/")[1] : g.category === "emergency" ? "/" : "/section/" + g.category;
+      var note = "";
+      if (g.machine_translated) note = '<p class="meta mt-note">🌐 ' + T("Machine-translated from English.") + ' <a href="' + location.pathname + '?orig=1">' + T("Show the English original") + "</a></p>";
+      else if (arkLang() !== "en" && g.lang === "en" && !orig && g.category !== "emergency") note = '<p class="meta mt-note">🌐 ' + T("Not translated into your language yet — showing English.") + "</p>";
+      view.innerHTML = '<p><a href="' + back + '">' + T("← Back") + '</a> · <a href="#" onclick="print();return false">' + T("Print") + '</a></p>' + note +
+        '<article class="guide"' + (g.lang === "ar" ? ' dir="rtl"' : "") + ">" + renderMarkdown(g.body) + "</article>";
       if (location.hash) { var el = document.getElementById(location.hash.slice(1)); if (el) el.scrollIntoView(); }
       // credit downloaded photos (photographer + license from Wikimedia Commons)
       if (view.querySelector('img[src^="/media/photos/"]')) getJSON("/media/photos/credits.json").then(function (cr) {

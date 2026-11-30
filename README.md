@@ -194,6 +194,25 @@ with the library copied (`rsync -a /opt/ark/data/ /media/backup/`).
    Ark through a single USB cable (best on a Pi Zero 2 W; a Pi 4/5 may not get
    enough power from a laptop port).
 
+## Languages
+
+Pick a language with the 🌐 menu at the top: **English, Español, Français,
+Português, Deutsch, 中文, العربية, हिन्दी, Русский, Tiếng Việt**.
+
+- **Menus and buttons** are translated by hand in all 10 languages.
+- **Emergency card** (🆘 on the home page): bleeding, CPR, choking, recovery
+  position, burns, shock, rehydration drink, safe water, and danger signs —
+  **hand-translated** into all 10 languages, so the most critical steps are
+  never machine-translated.
+- **Every guide** is machine-translated **offline** with Argos Translate (open
+  source, runs on the device) and marked as such, with a link to the English
+  original. Set `ARK_LANGUAGES=all` (the default on the Pi and Ark OS) or e.g.
+  `es,fr`; the updater installs the translator and models the first time it has
+  internet (~1 GB), then translates only what changed. Manually:
+  `pip install argostranslate && python3 scripts/translate.py all`.
+- **Wikipedia** in each chosen language is downloaded alongside English.
+- The **AI helper** answers in the selected language.
+
 ## Drug Reference
 
 Official label text for thousands of medicines: what each is for, dosing for

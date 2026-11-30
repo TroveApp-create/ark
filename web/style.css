@@ -65,3 +65,7 @@ body.os header { top:38px; }
 .gallery { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:10px; margin:14px 0; }
 .gallery figure { margin:0; } .gallery img { aspect-ratio:4/3; object-fit:cover; width:100%; }
 .gallery figcaption { font-size:13px; }
+#lang { font-size:15px; padding:9px 8px; border:2px solid var(--line); border-radius:10px; background:var(--bg); color:var(--ink); max-width:150px; }
+.tile.emergency { border:2px solid #c0392b; }
+.mt-note { margin:0 0 10px; }
+[dir=rtl] .result, [dir=rtl] article.guide { text-align:right; }

@@ -160,6 +160,7 @@ def main():
     p.add_argument("--password", default="ark", help="login password for the 'ark' user (change it later)")
     p.add_argument("--ssid", default="Ark Library")
     p.add_argument("--wifi-password", default="", help="leave empty for an open network")
+    p.add_argument("--languages", default="all", help='guides to machine-translate, e.g. "es,fr", "all" or ""')
     p.add_argument("--country", default="US", help="Wi-Fi country code (2 letters), required for the hotspot")
     p.add_argument("--library", default="standard", choices=["essential", "standard", "full", "off"],
                    help="library set to download automatically whenever it has internet")
@@ -199,7 +200,7 @@ def main():
             "ARK_VERSION": VERSION, "ARK_USER": a.user, "ARK_PASSWORD_HASH": password_hash(a.password),
             "ARK_SSID": a.ssid, "ARK_WIFI_PASSWORD": a.wifi_password, "ARK_LIBRARY": a.library,
             "ARK_KIOSK": "0" if a.lite else "1", "ARK_GITHUB_TOKEN": a.github_token,
-            "ARK_COUNTRY": a.country.upper()[:2],
+            "ARK_COUNTRY": a.country.upper()[:2], "ARK_LANGUAGES": a.languages,
         }
         (stage / "ark-os.conf").write_text("".join(f"{k}={shlex.quote(v)}\n" for k, v in conf.items()))
         (stage / "README.txt").write_text(

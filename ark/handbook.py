@@ -12,10 +12,11 @@ from . import config
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS docs (
-    slug TEXT PRIMARY KEY, title TEXT, category TEXT, summary TEXT, body TEXT
+    slug TEXT, lang TEXT, title TEXT, category TEXT, summary TEXT, body TEXT,
+    PRIMARY KEY (slug, lang)
 );
 CREATE VIRTUAL TABLE IF NOT EXISTS sections USING fts5(
-    slug UNINDEXED, anchor UNINDEXED, category UNINDEXED,
+    slug UNINDEXED, anchor UNINDEXED, category UNINDEXED, lang UNINDEXED,
     title, heading, body,
     tokenize = 'porter unicode61'
 );
@@ -26,12 +27,14 @@ def _slugify(text):
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
 
 
-def parse_guide(path: Path, content_dir: Path):
+def parse_guide(path: Path, content_dir: Path, lang="en"):
     """Return (doc, sections) for one Markdown file."""
     text = path.read_text(encoding="utf-8")
     rel = path.relative_to(content_dir).with_suffix("")
     slug = rel.as_posix()
     category = rel.parts[0] if len(rel.parts) > 1 else "general"
+    if category == "emergency":  # hand-written cards: emergency/<lang>.md
+        lang = rel.name
     m = re.search(r"^# (.+)$", text, re.M)
     title = m.group(1).strip() if m else rel.name.replace("-", " ").title()
 
@@ -51,14 +54,19 @@ def parse_guide(path: Path, content_dir: Path):
     summary = ""
     if sections and sections[0][0] == "Overview":
         summary = sections[0][1].split("\n\n")[0][:300]
-    doc = dict(slug=slug, title=title, category=category, summary=summary, body=text)
+    doc = dict(slug=slug, lang=lang, title=title, category=category, summary=summary, body=text)
     return doc, [
-        dict(slug=slug, anchor=_slugify(h), category=category, title=title, heading=h, body=b)
+        dict(slug=slug, anchor=_slugify(h), category=category, lang=lang, title=title, heading=h, body=b)
         for h, b in sections
     ]
 
 
-def build_index(content_dir=None, index_path=None):
+def translation_dirs(translations_dir=None):
+    base = Path(translations_dir or config.DATA_DIR / "translations")
+    return [d for d in sorted(base.iterdir()) if d.is_dir()] if base.exists() else []
+
+
+def build_index(content_dir=None, index_path=None, translations_dir=None):
     content_dir = Path(content_dir or config.CONTENT_DIR)
     index_path = Path(index_path or config.INDEX_PATH)
     index_path.parent.mkdir(parents=True, exist_ok=True)
@@ -67,11 +75,14 @@ def build_index(content_dir=None, index_path=None):
     db = sqlite3.connect(tmp)
     db.executescript(SCHEMA)
     n_docs = n_sec = 0
-    for path in sorted(content_dir.rglob("*.md")):
-        doc, secs = parse_guide(path, content_dir)
-        db.execute("INSERT INTO docs VALUES (:slug,:title,:category,:summary,:body)", doc)
+    sources = [(p, content_dir, "en") for p in sorted(content_dir.rglob("*.md"))]
+    for tdir in translation_dirs(translations_dir):  # machine translations: <lang>/<category>/<guide>.md
+        sources += [(p, tdir, tdir.name) for p in sorted(tdir.rglob("*.md"))]
+    for path, base, lang in sources:
+        doc, secs = parse_guide(path, base, lang)
+        db.execute("INSERT OR REPLACE INTO docs VALUES (:slug,:lang,:title,:category,:summary,:body)", doc)
         db.executemany(
-            "INSERT INTO sections VALUES (:slug,:anchor,:category,:title,:heading,:body)", secs
+            "INSERT INTO sections VALUES (:slug,:anchor,:category,:lang,:title,:heading,:body)", secs
         )
         n_docs += 1
         n_sec += len(secs)
@@ -135,22 +146,28 @@ class Handbook:
             self._local.db = db
         return db
 
-    def search(self, q, limit=8):
+    def search(self, q, limit=8, lang="en"):
         fq = to_fts_query(q)
         if not fq:
             return []
         rows = self._db().execute(
-            """SELECT slug, anchor, category, title, heading, body,
-                      snippet(sections, 5, '<mark>', '</mark>', ' … ', 40) AS snip,
-                      bm25(sections, 0, 0, 0, 6.0, 4.0, 1.0) AS score
-               FROM sections WHERE sections MATCH ? ORDER BY score LIMIT 30""",
-            (fq,),
+            """SELECT slug, anchor, category, lang, title, heading, body,
+                      snippet(sections, 6, '<mark>', '</mark>', ' … ', 40) AS snip,
+                      bm25(sections, 0, 0, 0, 0, 6.0, 4.0, 1.0) AS score
+               FROM sections WHERE sections MATCH ? AND lang IN (?, 'en') ORDER BY score LIMIT 40""",
+            (fq, lang),
         ).fetchall()
-        rows = rerank(rows, q)[:limit]
+        rows = rerank(rows, q)
+        if lang != "en":  # same section in both languages: keep the user's language
+            have = {r["slug"] for r in rows if r["lang"] == lang}
+            rows = sorted((r for r in rows if r["lang"] == lang or r["slug"] not in have),
+                          key=lambda r: r["lang"] != lang)
+        rows = rows[:limit]
         return [
             dict(
                 source="handbook",
                 source_title="Ark Handbook",
+                lang=r["lang"],
                 title=f"{r['title']} › {r['heading']}",
                 url=f"/guide/{r['slug']}#{r['anchor']}",
                 snippet=r["snip"],
@@ -160,12 +177,23 @@ class Handbook:
             for r in rows
         ]
 
-    def list_guides(self):
+    def list_guides(self, lang="en"):
+        """One entry per guide, titled in the user's language when translated."""
         rows = self._db().execute(
-            "SELECT slug, title, category, summary FROM docs ORDER BY category, slug"
-        ).fetchall()
+            """SELECT slug, title, category, summary, lang FROM docs
+               WHERE category != 'emergency' AND (lang = ? OR (lang = 'en' AND slug NOT IN
+                     (SELECT slug FROM docs WHERE lang = ?)))
+               ORDER BY category, slug""", (lang, lang)).fetchall()
         return [dict(r) for r in rows]
 
-    def get_guide(self, slug):
-        r = self._db().execute("SELECT * FROM docs WHERE slug = ?", (slug,)).fetchone()
-        return dict(r) if r else None
+    def get_guide(self, slug, lang="en"):
+        db = self._db()
+        r = db.execute("SELECT * FROM docs WHERE slug = ? AND lang = ?", (slug, lang)).fetchone()
+        if r is None:
+            r = db.execute("SELECT * FROM docs WHERE slug = ? ORDER BY lang != 'en'", (slug,)).fetchone()
+        if r is None:
+            return None
+        d = dict(r)
+        d["machine_translated"] = d["lang"] != "en" and d["category"] != "emergency"
+        d["requested_lang"] = lang
+        return d

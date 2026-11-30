@@ -176,6 +176,28 @@ class Updater:
             except Exception as e:
                 problems.append("library")
                 print(f"Library: {e}")
+        langs = [l for l in config.LANGUAGES.replace(" ", "").split(",") if l]
+        if langs:
+            print(f"== Languages: {', '.join(langs)}")
+            try:
+                if self._ensure_argos():
+                    sys.path.insert(0, str(config.ROOT / "scripts"))
+                    import translate
+                    translate.OUT = config.DATA_DIR / "translations"
+                    translate.run(translate.ALL if langs == ["all"] else langs)
+                else:
+                    problems.append("translations")
+            except Exception as e:
+                problems.append("translations")
+                print(f"Translations: {e}")
+            if config.AUTO_LIBRARY != "off":
+                try:
+                    import download_content
+                    names = ["es", "fr", "pt", "de", "zh", "ar", "hi", "ru", "vi"] if langs == ["all"] else langs
+                    kind = "mini" if config.AUTO_LIBRARY == "essential" else "nopic"
+                    download_content.sync(None, extra=[f"wikipedia_{l}_all_{kind}" for l in names], library=self.app.library)
+                except Exception as e:
+                    print(f"Wikipedia in other languages: {e}")
         print("== Photos for the guides")
         try:
             sys.path.insert(0, str(config.ROOT / "scripts"))
@@ -201,6 +223,26 @@ class Updater:
                                      else "Finished with problems: " + ", ".join(problems) + " (see log)")
         if self.state["restart_pending"]:
             print("Restarting Ark to use the new version…")
+
+    def _ensure_argos(self):
+        """Argos Translate (offline translation). Installed into data/pylib on first use."""
+        pylib = config.DATA_DIR / "pylib"
+        if str(pylib) not in sys.path:
+            sys.path.insert(0, str(pylib))
+        try:
+            import argostranslate  # noqa: F401
+            return True
+        except ImportError:
+            pass
+        print("Installing Argos Translate for offline translation (one time, ~1 GB)…")
+        r = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--target", str(pylib), "argostranslate"],
+                           capture_output=True, text=True)
+        if r.returncode:
+            print("  could not install it: " + (r.stderr.strip().splitlines() or ["pip unavailable"])[-1])
+            return False
+        import importlib
+        importlib.invalidate_caches()
+        return True
 
     def restart_when_idle(self):
         """Exit with RESTART_EXIT_CODE once nothing is running; the launcher starts Ark again."""

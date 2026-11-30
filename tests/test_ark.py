@@ -90,6 +90,8 @@ class ArkTest(unittest.TestCase):
         cls.vault_dir = data / "vault"
         make_vault(cls.vault_dir)
         make_fda_labels(data / "drugs-raw")
+        subprocess.run([sys.executable, str(ROOT / "scripts" / "translate.py"), "es"], check=True, capture_output=True,
+                       env=dict(os.environ, ARK_DATA_DIR=str(data), ARK_TRANSLATOR="mock"))
         subprocess.run([sys.executable, str(ROOT / "scripts" / "drugs.py"), "build"], check=True,
                        env=dict(os.environ, ARK_DATA_DIR=str(data)), capture_output=True)
         cls.port, llm_port = free_port(), free_port()
@@ -260,6 +262,37 @@ class ArkTest(unittest.TestCase):
         self.assertTrue(any(x["source"] == "drugs" and x["title"].startswith("Ibuprofen") for x in r["handbook"]))
         r = self.json("/api/search?q=child+fever+medicine+dose")
         self.assertTrue(any(x["url"].startswith("/guide/medical/medicines") for x in r["handbook"]))
+
+    def test_languages(self):
+        # Spanish search prefers the Spanish version of a section
+        r = self.json("/api/search?q=purify+water&lang=es")
+        self.assertEqual(r["handbook"][0]["lang"], "es")
+        self.assertEqual(self.json("/api/search?q=purify+water")["handbook"][0]["lang"], "en")
+        # machine-translated guide is marked; ?orig=1 gives the English original
+        g = self.json("/api/guide/survival/water?lang=es")
+        self.assertTrue(g["machine_translated"] and g["title"].startswith("[es]"))
+        self.assertEqual(self.json("/api/guide/survival/water?lang=es&orig=1")["lang"], "en")
+        # a language with no translations falls back to English
+        self.assertEqual(self.json("/api/guide/survival/water?lang=fr")["lang"], "en")
+        # hand-written emergency cards are never marked machine-translated
+        card = self.json("/api/guide/emergency/ar?lang=ar")
+        self.assertFalse(card["machine_translated"])
+        self.assertIn("بطاقة الطوارئ", card["title"])
+        # guide lists are titled in the user's language, without emergency cards
+        titles = {x["slug"]: x["title"] for x in self.json("/api/guides?lang=es")}
+        self.assertTrue(titles["survival/fire"].startswith("[es]"))
+        self.assertFalse(any(k.startswith("emergency/") for k in titles))
+
+    def test_every_language_has_an_emergency_card_and_full_ui(self):
+        import re as _re
+        langs = ["en", "es", "fr", "pt", "de", "zh", "ar", "hi", "ru", "vi"]
+        for l in langs:
+            self.assertEqual(self.get(f"/api/guide/emergency/{l}")[0], 200, l)
+        js = (ROOT / "web" / "i18n.js").read_text()
+        n_keys = js.split("var K = [")[1].split("];")[0].count('",') + 1
+        for l in langs[1:]:
+            block = js.split(f"    {l}: [")[1].split("]")[0]
+            self.assertEqual(len(_re.findall(r'"(?:[^"\\]|\\.)*"', block)), n_keys, l)
 
     def test_ai_starts_on_demand_streams_and_stops_when_idle(self):
         status, _, body = self.get("/api/ask?q=how+to+purify+water")

@@ -63,7 +63,7 @@
       if (/^:::answers/.test(l)) {
         var a = []; i++;
         while (i < lines.length && !/^:::/.test(lines[i])) a.push(lines[i++]);
-        i++; out.push('<details class="answers"><summary>Show answers</summary>' + render(a.join("\n")) + "</details>"); continue;
+        i++; out.push('<details class="answers"><summary>' + (window.T ? T("Show answers") : "Show answers") + '</summary>' + render(a.join("\n")) + "</details>"); continue;
       }
       if (/^\s*$/.test(l)) { i++; continue; }
       if (/^---+$/.test(l)) { out.push("<hr>"); i++; continue; }

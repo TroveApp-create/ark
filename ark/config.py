@@ -52,3 +52,7 @@ GITHUB_TOKEN = _env("GITHUB_TOKEN", "")                 # only needed while the 
 
 # Ark OS (the Raspberry Pi image): shows the system bar and power/hotspot controls.
 OS_MODE = _env("OS_MODE", "") == "1"
+
+# Extra languages to machine-translate the guides into (and download Wikipedia in),
+# e.g. "es,fr" or "all". Empty = English only (the interface is always translated).
+LANGUAGES = _env("LANGUAGES", "")
