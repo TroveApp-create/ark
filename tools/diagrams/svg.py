@@ -43,8 +43,10 @@ class SVG:
         self.line(x1, y1, x2, y2, stroke, sw)
         return self.path(f"M{p1[0]:.1f},{p1[1]:.1f} L{x2},{y2} L{p2[0]:.1f},{p2[1]:.1f}", stroke=stroke, sw=sw)
 
-    def text(self, x, y, s, size=16, weight="normal", anchor="start", fill=INK, italic=False):
+    def text(self, x, y, s, size=16, weight="normal", anchor="start", fill=INK, italic=False, halo=False):
         style = " font-style='italic'" if italic else ""
+        if halo:  # light outline so text stays readable over lines
+            style += " stroke='#fffdf8' stroke-width='5' paint-order='stroke' stroke-linejoin='round'"
         lines = str(s).split("\n")
         out = "".join(f"<tspan x='{x}' dy='{0 if i == 0 else size * 1.25}'>{escape(t)}</tspan>" for i, t in enumerate(lines))
         return self.add(f"<text xml:space='preserve' x='{x}' y='{y}' {FONT} font-size='{size}' font-weight='{weight}' text-anchor='{anchor}' fill='{fill}'{style}>{out}</text>")
