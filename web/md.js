@@ -21,11 +21,18 @@
         i++; out.push("<pre><code>" + code.join("\n") + "</code></pre>"); continue;
       }
       var img = l.match(/^!\[([^\]]*)\]\(([^)\s]+)\)\s*$/);
-      if (img) {  // a picture on its own line becomes a captioned figure
-        out.push('<figure><img src="' + esc(img[2]) + '" alt="' + esc(img[1]) + '" loading="lazy"' +
-          (img[2].indexOf("/media/") === 0 ? ' onerror="this.parentNode.remove()"' : "") +
-          "><figcaption>" + inline(img[1]) + "</figcaption></figure>");
-        i++; continue;
+      if (img) {  // pictures on their own lines become captioned figures; several in a row form a gallery
+        var figs = [];
+        while (i < lines.length && (img = lines[i].match(/^!\[([^\]]*)\]\(([^)\s]+)\)\s*$/))) {
+          var photo = img[2].indexOf("/media/") === 0;
+          figs.push('<figure>' + (photo ? '<a href="' + esc(img[2]) + '" target="_blank">' : "") +
+            '<img src="' + esc(img[2]) + '" alt="' + esc(img[1]) + '" loading="lazy"' +
+            (photo ? ' onerror="this.closest(\'figure\').remove()">' + "</a>" : ">") +
+            "<figcaption>" + inline(img[1]) + "</figcaption></figure>");
+          i++;
+        }
+        out.push(figs.length > 1 ? '<div class="gallery">' + figs.join("") + "</div>" : figs[0]);
+        continue;
       }
       var h = l.match(/^(#{1,4})\s+(.*)$/);
       if (h) { var n = h[1].length; out.push("<h" + n + ' id="' + slug(h[2]) + '">' + inline(h[2]) + "</h" + n + ">"); i++; continue; }

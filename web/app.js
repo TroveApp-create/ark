@@ -135,6 +135,13 @@
       var back = g.category === "school" ? "/school/" + slug.split("/")[1] : "/section/" + g.category;
       view.innerHTML = '<p><a href="' + back + '">← Back</a> · <a href="#" onclick="print();return false">Print</a></p><article class="guide">' + renderMarkdown(g.body) + "</article>";
       if (location.hash) { var el = document.getElementById(location.hash.slice(1)); if (el) el.scrollIntoView(); }
+      // credit downloaded photos (photographer + license from Wikimedia Commons)
+      if (view.querySelector('img[src^="/media/photos/"]')) getJSON("/media/photos/credits.json").then(function (cr) {
+        [].forEach.call(view.querySelectorAll('img[src^="/media/photos/"]'), function (img) {
+          var c = cr[img.getAttribute("src").replace(/^.*\//, "").replace(/\.jpg$/, "")];
+          if (c) img.closest("figure").querySelector("figcaption").innerHTML += '<br><small>Photo: ' + esc(c.author || "Wikimedia Commons") + " · " + esc(c.license) + "</small>";
+        });
+      }).catch(function () {});
     });
   }
 

@@ -62,3 +62,6 @@ figcaption { font-size:14px; color:var(--muted); margin-top:6px; }
 .modal { position:fixed; inset:0; background:#0008; display:flex; align-items:center; justify-content:center; z-index:20; }
 .modal .box { background:var(--card); color:var(--ink); border-radius:16px; padding:20px 24px; width:min(480px, 92vw); }
 body.os header { top:38px; }
+.gallery { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:10px; margin:14px 0; }
+.gallery figure { margin:0; } .gallery img { aspect-ratio:4/3; object-fit:cover; width:100%; }
+.gallery figcaption { font-size:13px; }

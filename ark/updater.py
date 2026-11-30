@@ -176,6 +176,16 @@ class Updater:
             except Exception as e:
                 problems.append("library")
                 print(f"Library: {e}")
+        print("== Photos for the guides")
+        try:
+            sys.path.insert(0, str(config.ROOT / "scripts"))
+            import photos
+            photos.OUT = config.DATA_DIR / "media" / "photos"
+            if photos.main():
+                problems.append("photos")
+        except Exception as e:
+            problems.append("photos")
+            print(f"Photos: {e}")
         drugs = config.DATA_DIR / "drugs.sqlite"
         if config.AUTO_DRUGS != "off" and (not drugs.exists() or time.time() - drugs.stat().st_mtime > 30 * 86400):
             print("== Drug Reference (monthly refresh)")
