@@ -28,6 +28,41 @@ a school curriculum for kids. No internet, no app to install, no accounts.
 - **Search everything at once** in well under 2 seconds, with an optional
   **AI helper** that writes an answer from what was found and cites the sources.
 
+## Automatic updates
+
+Whenever Ark has internet it keeps itself current, every 6 hours and a minute
+after it starts (or press **Check for updates now** on the Updates page, linked
+at the bottom of every page):
+
+1. **Ark itself**: new guides, fixes and features from GitHub. It restarts
+   itself to use them (only when nothing is downloading). Local edits are never
+   overwritten.
+2. **Software Vault essentials** that aren't saved yet.
+3. **The library**: downloads the chosen set and swaps in newer monthly
+   versions, deleting the old copy afterwards. It always leaves 5 GB free.
+4. **The Drug Reference**, refreshed monthly.
+
+With no internet everything keeps working; it just waits. Settings (environment
+variables, or `/etc/systemd/system/ark.service` on the Pi):
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `ARK_AUTO_UPDATE` | `on` | `off` turns all of this off |
+| `ARK_AUTO_LIBRARY` | `essential` (laptop), `standard` (Pi) | `essential` ~22 GB, `standard` ~113 GB, `full` ~245 GB, or `off` |
+| `ARK_UPDATE_HOURS` | `6` | how often to check |
+| `ARK_GITHUB_TOKEN` | — | needed only while the GitHub repo is private |
+
+**Private repo:** a copy made with `git clone` (logged in to GitHub) updates
+with git. A zip copy, or the Pi service, needs a read-only token: on GitHub →
+Settings → Developer settings → Fine-grained tokens, create one for this repo
+with *Contents: read*, and set `ARK_GITHUB_TOKEN` to it. (If you make the repo
+public, no token is needed.)
+
+**Start automatically with the computer:** the Pi does this already. On a
+laptop run once: `python3 scripts/autostart.py install` (Windows:
+`py scripts\autostart.py install`). Ark then runs quietly in the background —
+open http://localhost:8000 any time. `autostart.py remove` undoes it.
+
 ## Run it on a laptop (Windows, Mac, Linux)
 
 Ark runs the same on a laptop as on the Pi; it just uses the laptop's own

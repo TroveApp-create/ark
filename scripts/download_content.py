@@ -154,6 +154,84 @@ def write_books_json(selected):
     meta_path.write_text(json.dumps(meta, indent=2))
 
 
+def remove_old_versions(name, keep: Path, library=None):
+    """After a newer monthly build finishes, delete older files of the same book."""
+    pat = re.compile(re.escape(name) + r"_\d{4}-\d{2}\.zim$")
+    for old in ZIM_DIR.glob(name + "_*.zim"):
+        if old != keep and pat.match(old.name):
+            if library is not None:
+                library.forget(old.stem)  # close it first (Windows can't delete open files)
+            try:
+                old.unlink()
+                print(f"  removed older version {old.name}")
+            except OSError as e:
+                print(f"  could not remove {old.name} yet ({e}); will retry next update")
+
+
+def sync(profile=None, extra=(), model=None, dry_run=False, reserve_gb=5, library=None):
+    """Download/refresh the books of a profile. Returns the number of problems."""
+    selected = [b for b in BOOKS if profile and profile in b["profiles"]]
+    for e in extra:
+        b = next((b for b in BOOKS if e in (b["key"], *b["names"])), None)
+        selected.append(b or dict(key=e, names=[e], title=e, section="library", priority=50, gb=0, profiles=""))
+    ZIM_DIR.mkdir(parents=True, exist_ok=True)
+    plan, failed = [], []
+    for b in selected:
+        found, name = None, None
+        for name in b["names"]:
+            try:
+                found = resolve(name)
+            except Exception as e:
+                print(f"  catalog error for {name}: {e}")
+            if found:
+                break
+        if not found:
+            failed.append(b["key"])
+            print(f"  {b['title']:45s} NOT FOUND in catalog (tried {', '.join(b['names'])})")
+            continue
+        dest = ZIM_DIR / found[0].rsplit("/", 1)[-1]
+        have = dest.exists() and (not found[1] or dest.stat().st_size == found[1])
+        print(f"  {b['title']:45s} {found[1] / 1e9:7.2f} GB  {dest.name}{'  (up to date)' if have else ''}")
+        if not have:
+            plan.append((b, name, found[0], found[1], dest))
+    need = sum(p[3] for p in plan)
+    free = shutil.disk_usage(ZIM_DIR).free
+    print(f"\nTo download: {need / 1e9:.1f} GB, free space {free / 1e9:.1f} GB")
+    if dry_run:
+        return len(failed)
+    write_books_json(selected)
+    for b, name, url, size, dest in plan:
+        free = shutil.disk_usage(ZIM_DIR).free
+        if size and size + reserve_gb * 1e9 > free:
+            print(f"\n  skipping {b['title']}: needs {size / 1e9:.1f} GB plus {reserve_gb} GB spare, "
+                  f"only {free / 1e9:.1f} GB free")
+            failed.append(b["key"])
+            continue
+        print(f"\n==> {b['title']}")
+        try:
+            download(url, dest, size)
+            remove_old_versions(name, dest, library)
+        except (Exception, SystemExit) as e:
+            print(f"  FAILED: {e}")
+            failed.append(b["key"])
+    if model and model != "none":
+        fname, url = MODELS[model]
+        MODEL_DIR.mkdir(parents=True, exist_ok=True)
+        if not (MODEL_DIR / fname).exists():
+            print(f"\n==> AI model {fname}")
+            download(url, MODEL_DIR / fname)
+        link = MODEL_DIR / "model.gguf"
+        link.unlink(missing_ok=True)
+        try:
+            link.symlink_to(fname)
+        except OSError:  # Windows without symlink rights
+            shutil.copyfile(MODEL_DIR / fname, link)
+    if failed:
+        print("\nNot downloaded: " + ", ".join(failed))
+    print(f"\nDone. Saved to {ZIM_DIR}. A running Ark picks up new books within 30 seconds.")
+    return len(failed)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--profile", choices=["essential", "standard", "full"])
@@ -173,56 +251,8 @@ def main():
             print(f"  {b['key']:18s} ~{b['gb']:>5} GB  [{b['profiles']}]  {b['title']}")
         print("\nModels: " + ", ".join(f"{k} ({v[0]})" for k, v in MODELS.items()))
         return
-
-    selected = [b for b in BOOKS if a.profile and a.profile in b["profiles"]]
-    for extra in a.add:
-        b = next((b for b in BOOKS if extra in (b["key"], *b["names"])), None)
-        selected.append(b or dict(key=extra, names=[extra], title=extra, section="library",
-                                  priority=50, gb=0, profiles=""))
-
-    ZIM_DIR.mkdir(parents=True, exist_ok=True)
-    total = shutil.disk_usage(ZIM_DIR).free
-    plan, failed = [], []
-    for b in selected:
-        found = None
-        for name in b["names"]:
-            try:
-                found = resolve(name)
-            except Exception as e:
-                print(f"  catalog error for {name}: {e}")
-            if found:
-                break
-        if found:
-            plan.append((b, *found))
-            print(f"  {b['title']:45s} {found[1] / 1e9:7.2f} GB  {found[0].rsplit('/', 1)[-1]}")
-        else:
-            failed.append(b["key"])
-            print(f"  {b['title']:45s} NOT FOUND in catalog (tried {', '.join(b['names'])})")
-    need = sum(s for _, _, s in plan)
-    print(f"\nTotal {need / 1e9:.1f} GB, free space {total / 1e9:.1f} GB")
-    if need > total:
-        sys.exit("Not enough disk space. Pick a smaller profile or use a bigger drive.")
-    if a.dry_run:
-        return
-    write_books_json([b for b, _, _ in plan])
-    for b, url, size in plan:
-        print(f"\n==> {b['title']}")
-        download(url, ZIM_DIR / url.rsplit("/", 1)[-1], size)
-
     model = a.model or ("small" if a.profile else "none")
-    if model != "none":
-        fname, url = MODELS[model]
-        MODEL_DIR.mkdir(parents=True, exist_ok=True)
-        print(f"\n==> AI model {fname}")
-        download(url, MODEL_DIR / fname)
-        link = MODEL_DIR / "model.gguf"
-        link.unlink(missing_ok=True)
-        link.symlink_to(fname)
-
-    if failed:
-        print("\nSome books were not in the catalog (renamed?). Search https://library.kiwix.org "
-              "and add them with --add <name>:", ", ".join(failed))
-    print("\nDone. Restart Ark to load new books:  sudo systemctl restart ark")
+    sys.exit(1 if sync(a.profile, a.add, model, a.dry_run) else 0)
 
 
 if __name__ == "__main__":

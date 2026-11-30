@@ -177,6 +177,7 @@ class Library:
         self.books = {}
         self.errors = {}
         self.pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="zim")
+        self.zim_dir.mkdir(parents=True, exist_ok=True)
         self.load()
         threading.Thread(target=self._reaper, daemon=True, name="zim-reaper").start()
 
@@ -184,23 +185,39 @@ class Library:
         """Close archives nobody has touched for IDLE_CLOSE_S seconds."""
         while True:
             time.sleep(30)
+            try:
+                self.load()  # pick up finished downloads (they arrive as *.part, renamed when done)
+                for stem, b in list(self.books.items()):
+                    if not b.path.exists():  # replaced by a newer version
+                        self.forget(stem)
+            except Exception:
+                pass
             cutoff = time.monotonic() - config.IDLE_CLOSE_S
             for b in self.books.values():
                 if b.is_open and b.last_used < cutoff:
                     b.close()
 
     def load(self):
+        """Open any ZIM files not loaded yet. Called at start and every 30 s, so
+        newly downloaded books appear without restarting Ark."""
         if not HAVE_LIBZIM or not self.zim_dir.exists():
             return
         meta_file = self.zim_dir / "books.json"
         meta = json.loads(meta_file.read_text()) if meta_file.exists() else {}
         for path in sorted(self.zim_dir.glob("*.zim")):
+            if path.stem in self.books or path.name in self.errors:
+                continue
             # downloads are named like wikihow_en_maxi_2025-01.zim; match on the prefix
             m = next((v for k, v in meta.items() if path.stem.startswith(k)), {})
             try:
                 self.books[path.stem] = Book(path, m)
             except Exception as e:  # a corrupt/partial download must not take the server down
                 self.errors[path.name] = str(e)
+
+    def forget(self, stem):
+        book = self.books.pop(stem, None)
+        if book:
+            book.close()
 
     def list(self):
         return sorted(

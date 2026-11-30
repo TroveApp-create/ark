@@ -28,8 +28,16 @@ if errorlevel 1 (
 
 if "%ARK_PORT%"=="" set ARK_PORT=8000
 if "%ARK_HOST%"=="" set ARK_HOST=127.0.0.1
-venv\Scripts\python -m ark --host %ARK_HOST% --port %ARK_PORT% --open
-pause
+set OPEN=--open
+if not "%ARK_NO_BROWSER%"=="" set OPEN=
+:run
+venv\Scripts\python -m ark --host %ARK_HOST% --port %ARK_PORT% %OPEN%
+if %errorlevel%==3 (
+  echo Restarting Ark after an update...
+  set OPEN=
+  goto run
+)
+if "%ARK_NO_BROWSER%"=="" pause
 exit /b 0
 
 :nopython

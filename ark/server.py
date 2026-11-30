@@ -14,6 +14,7 @@ from . import ai, config
 from .drugs import DrugDB
 from .handbook import Handbook, build_index
 from .jobs import Jobs, catalog
+from .updater import Updater
 from .library import Library
 from .vault import Vault
 
@@ -43,13 +44,14 @@ class LRU(OrderedDict):
 
 class App:
     def __init__(self):
-        if not config.INDEX_PATH.exists():
+        if index_is_stale():
             build_index()
         self.handbook = Handbook()
         self.library = Library()
         self.vault = Vault()
         self.drugs = DrugDB()
         self.jobs = Jobs(self.vault.root)
+        self.updater = Updater(self)
         self.cache = LRU()
         self.model = ai.ModelManager()
 
@@ -83,6 +85,14 @@ class App:
 
 def strip_text(results):
     return [{k: v for k, v in r.items() if k not in ("text", "path")} for r in results]
+
+
+def index_is_stale():
+    """Rebuild the Handbook index when guides were added or changed (e.g. by an update)."""
+    if not config.INDEX_PATH.exists():
+        return True
+    built = config.INDEX_PATH.stat().st_mtime
+    return any(p.stat().st_mtime > built for p in config.CONTENT_DIR.rglob("*.md"))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -124,6 +134,9 @@ class Handler(BaseHTTPRequestHandler):
     # ---- routing -------------------------------------------------------
     def do_POST(self):
         url = urlparse(self.path)
+        if url.path == "/api/updates/run":
+            self.app.updater.run_now()
+            return self.send_json({"ok": True, "enabled": self.app.updater.state["enabled"]})
         if url.path != "/api/vault/download":
             return self.send_json({"error": "not found"}, 404)
         try:
@@ -184,6 +197,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.drugs_api(route[5:], qs, q)
         if route == "vault":
             return self.send_json({**app.vault.summary(catalog()), "job": app.jobs.status()})
+        if route == "updates":
+            return self.send_json({**app.updater.status(), "job": app.jobs.status()})
         if route == "vault/job":
             return self.send_json(app.jobs.status())
         if route == "library":
@@ -315,7 +330,7 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_bytes(target.read_bytes(), ctype, cache=cache)
 
     def static(self, path):
-        if path == "/" or path.startswith(("/guide/", "/school", "/section/", "/library", "/books", "/software", "/drugs")):
+        if path == "/" or path.startswith(("/guide/", "/school", "/section/", "/library", "/books", "/software", "/drugs", "/updates")):
             path = "/index.html"  # single-page app routes
         target = (config.WEB_DIR / path.lstrip("/")).resolve()
         if not str(target).startswith(str(config.WEB_DIR.resolve())) or not target.is_file():
@@ -342,7 +357,10 @@ def main():
           f"{'running' if ai.available() else 'on demand' if config.LLM_COMMAND else 'off'}")
     for name, err in Handler.app.library.errors.items():
         print(f"  ! skipped {name}: {err}")
-    Handler.app.jobs.auto_start()
+    if Handler.app.updater.state["enabled"]:
+        Handler.app.updater.start()   # code, vault, library and drug updates whenever online
+    else:
+        Handler.app.jobs.auto_start()
     srv = ThreadingHTTPServer((a.host, a.port), Handler)
     srv.daemon_threads = True
     url = f"http://{'localhost' if a.host in ('0.0.0.0', '127.0.0.1') else a.host}:{a.port}"

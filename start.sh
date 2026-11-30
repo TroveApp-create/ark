@@ -19,4 +19,13 @@ if ! venv/bin/python -c "import libzim" 2>/dev/null; then
   venv/bin/python -c "import libzim" 2>/dev/null || venv/bin/python -m pip install -q libzim || \
     echo "NOTE: could not install libzim; the Handbook, School, Books and Software work, the Wikipedia library won't."
 fi
-exec venv/bin/python -m ark --host "${ARK_HOST:-127.0.0.1}" --port "${ARK_PORT:-8000}" --open
+OPEN="--open"; [ -n "$ARK_NO_BROWSER" ] && OPEN=""
+while true; do
+  set +e
+  venv/bin/python -m ark --host "${ARK_HOST:-127.0.0.1}" --port "${ARK_PORT:-8000}" $OPEN
+  code=$?
+  set -e
+  [ "$code" = "3" ] || exit "$code"   # 3 = Ark updated itself: start the new version
+  echo "Restarting Ark after an update..."
+  OPEN=""
+done

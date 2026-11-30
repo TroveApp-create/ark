@@ -56,6 +56,7 @@
     if (p === "/library") return showLibrary();
     if (p === "/books") return showBooks();
     if (p === "/drugs") return showDrugs();
+    if (p === "/updates") return showUpdates();
     if (p.indexOf("/drugs/") === 0) return showDrug(p.slice(7));
     if (p === "/software") return showSoftware();
     return showHome();
@@ -302,6 +303,30 @@
       jobPanel(r.job, reload);
     }).catch(function () { alert("Could not start the download."); });
   }
+  function ago(t) {
+    if (!t) return "never";
+    var m = Math.round((Date.now() / 1000 - t) / 60);
+    return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " days ago";
+  }
+  function showUpdates() {
+    document.title = "Updates — Ark";
+    getJSON("/api/updates").then(function (u) {
+      view.innerHTML = "<h1>🔄 Updates</h1>" +
+        "<p>Whenever this device has internet, Ark updates itself and its content: new guides and fixes, " +
+        "Software Vault essentials, the library (" + esc(u.library_profile) + " set) and the Drug Reference. " +
+        "With no internet everything keeps working; it just waits.</p>" +
+        '<div class="result"><b>Automatic updates:</b> ' + (u.enabled ? "✅ on" : "off") +
+        "<br><b>Ark version:</b> " + esc(u.version) +
+        "<br><b>Last check:</b> " + ago(u.last_check) + " — " + esc(u.last_result) +
+        (u.next_check ? "<br><b>Next check:</b> in about " + Math.max(1, Math.round((u.next_check - Date.now() / 1000) / 3600)) + " h" : "") +
+        "</div>" + (u.enabled ? '<p><button id="upnow">Check for updates now</button></p>' : "") + '<div id="job"></div>';
+      var b = document.getElementById("upnow");
+      if (b) b.onclick = function () {
+        postJSON("/api/updates/run", {}).then(function () { b.disabled = true; b.textContent = "Checking…"; setTimeout(showUpdates, 4000); });
+      };
+      jobPanel(u.job, showUpdates);
+    });
+  }
   function showBooks() {
     document.title = "Books — Ark";
     getJSON("/api/vault").then(function (v) {
@@ -379,6 +404,7 @@
 
   getJSON("/api/status").then(function (s) {
     STATUS = s;
-    document.getElementById("status").textContent = "· " + s.guides + " guides · " + s.books + " library books · AI " + (s.ai ? "on" : "off");
+    document.getElementById("status").innerHTML = "· " + s.guides + " guides · " + s.books + " library books · AI " + (s.ai ? "on" : "off") +
+      ' · <a href="/updates">Updates</a>';
   }).catch(function () {}).then(route);
 })();

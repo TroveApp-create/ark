@@ -20,7 +20,8 @@ apt-get install -y python3 python3-venv python3-pip git aria2 rsync par2
 echo "==> Copying Ark to $DEST"
 id ark &>/dev/null || useradd --system --home "$DEST" --shell /usr/sbin/nologin ark
 mkdir -p "$DEST/data/zim" "$DEST/data/models"
-rsync -a --exclude data --exclude .git "$SRC/" "$DEST/"
+rsync -a --exclude data --exclude venv --exclude wheels "$SRC/" "$DEST/"   # keeps .git so Ark can update itself
+git config --system --add safe.directory "$DEST" 2>/dev/null || true
 
 echo "==> Python environment"
 python3 -m venv "$DEST/venv"

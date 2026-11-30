@@ -63,6 +63,36 @@ class Jobs:
         threading.Thread(target=self._run, args=(kind, ids, size_set), daemon=True, name="vault-job").start()
         return True
 
+    def start_fn(self, name, fn):
+        """Run any function as a job, capturing its printed output."""
+        with self.lock:
+            if self.running:
+                return False
+            self.running = name
+        def run():
+            self.log.clear()
+            try:
+                with contextlib.redirect_stdout(LineLog(self.log)):
+                    fn()
+            except Exception as e:
+                self.log.append(f"Stopped: {e}")
+            finally:
+                self.running = None
+                self.finished_at = time.time()
+        threading.Thread(target=run, daemon=True, name=f"job-{name}").start()
+        return True
+
+    def fetch_missing_essentials(self):
+        """Download essential vault items not saved yet (called inside a job)."""
+        vault = _vault_module(self.root)
+        have = {i["id"] for i in vault.load()["items"]}
+        want = [s["id"] for s in catalog().SOFTWARE if s.get("essential") and s["id"] not in have
+                and (config.AUTO_VAULT == "all" or s.get("mb", 0) <= 500)]
+        if config.AUTO_VAULT == "off" or not want:
+            print("Nothing new to fetch." if config.AUTO_VAULT != "off" else "Automatic vault downloads are off.")
+            return
+        vault.cmd_software(SimpleNamespace(set="all", only=want))
+
     def _run(self, kind, ids, size_set):
         self.log.clear()
         try:

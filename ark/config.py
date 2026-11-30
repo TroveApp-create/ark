@@ -41,3 +41,11 @@ LLM_START_TIMEOUT_S = int(_env("LLM_START_TIMEOUT_S", "60"))
 # "essential" (default: essential items under 500 MB), "all" (every essential
 # item, including multi-GB OS images), or "off".
 AUTO_VAULT = _env("AUTO_VAULT", "essential")
+
+# Automatic updates whenever there's internet (see ark/updater.py).
+AUTO_UPDATE = _env("AUTO_UPDATE", "on")                 # "off" to disable everything below
+UPDATE_HOURS = float(_env("UPDATE_HOURS", "6"))
+AUTO_LIBRARY = _env("AUTO_LIBRARY", "essential")        # essential | standard | full | off
+AUTO_DRUGS = _env("AUTO_DRUGS", "on")
+REPO = _env("REPO", "TroveApp-create/ark")
+GITHUB_TOKEN = _env("GITHUB_TOKEN", "")                 # only needed while the repo is private

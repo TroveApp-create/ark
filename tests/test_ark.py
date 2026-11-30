@@ -96,7 +96,7 @@ class ArkTest(unittest.TestCase):
         env = dict(os.environ, ARK_DATA_DIR=str(data), ARK_PORT=str(cls.port), ARK_HOST="127.0.0.1",
                    ARK_LLM_URL=f"http://127.0.0.1:{llm_port}",
                    ARK_LLM_COMMAND=f"{sys.executable} {ROOT}/tests/mock_llm.py {llm_port}",
-                   ARK_LLM_IDLE_STOP_S="1", ARK_IDLE_CLOSE_S="1", ARK_AUTO_VAULT="off")
+                   ARK_LLM_IDLE_STOP_S="1", ARK_IDLE_CLOSE_S="1", ARK_AUTO_VAULT="off", ARK_AUTO_UPDATE="off")
         cls.srv = subprocess.Popen([sys.executable, "-m", "ark"], cwd=ROOT, env=env,
                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         for _ in range(100):
@@ -312,3 +312,68 @@ class VaultToolTest(unittest.TestCase):
             r = self.run_vault(root, "repair")
             self.assertIn("repaired and verified", r.stdout, r.stdout + r.stderr)
             self.assertEqual(self.run_vault(root, "verify").returncode, 0)
+
+
+class UpdaterTest(unittest.TestCase):
+    """Self-update from git (fast-forward only) and from a GitHub zip."""
+
+    def git(self, cwd, *args):
+        return subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", *args], cwd=cwd,
+                              check=True, capture_output=True, text=True).stdout.strip()
+
+    def test_git_update_fast_forwards_and_respects_local_edits(self):
+        from ark import updater
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            self.git(d, "init", "-q", "--bare", "-b", "main", "origin.git")
+            self.git(d, "clone", "-q", str(d / "origin.git"), "dev")
+            (d / "dev" / "guide.md").write_text("v1")
+            self.git(d / "dev", "add", ".")
+            self.git(d / "dev", "commit", "-qm", "v1")
+            self.git(d / "dev", "push", "-q", "origin", "HEAD:main")
+            self.git(d, "clone", "-q", str(d / "origin.git"), "box")       # the user's Ark
+            self.assertFalse(updater.update_code(d / "box", "x/y"))         # nothing new
+            (d / "dev" / "guide.md").write_text("v2")
+            self.git(d / "dev", "commit", "-qam", "v2")
+            self.git(d / "dev", "push", "-q", "origin", "HEAD:main")
+            self.assertTrue(updater.update_code(d / "box", "x/y"))          # pulled
+            self.assertEqual((d / "box" / "guide.md").read_text(), "v2")
+            (d / "dev" / "guide.md").write_text("v3")
+            self.git(d / "dev", "commit", "-qam", "v3")
+            self.git(d / "dev", "push", "-q", "origin", "HEAD:main")
+            (d / "box" / "guide.md").write_text("my own edit")
+            self.assertFalse(updater.update_code(d / "box", "x/y"))         # never overwrites edits
+            self.assertEqual((d / "box" / "guide.md").read_text(), "my own edit")
+
+    def test_zip_update_replaces_code_but_not_data(self):
+        import io
+        import zipfile
+        from unittest import mock
+        from ark import updater
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("owner-ark-abc123/content/new.md", "# New guide")
+            z.writestr("owner-ark-abc123/data/should_not_copy.txt", "x")
+
+        def fake_api(url, token):
+            if url.endswith("/commits/main"):
+                return io.BytesIO(json.dumps({"sha": "abc123def"}).encode())
+            return io.BytesIO(buf.getvalue())
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(updater, "_api", fake_api):
+            d = Path(d)
+            (d / "data").mkdir()
+            self.assertTrue(updater.update_code(d, "owner/ark"))
+            self.assertEqual((d / "content" / "new.md").read_text(), "# New guide")
+            self.assertFalse((d / "data" / "should_not_copy.txt").exists())
+            self.assertEqual((d / ".ark_version").read_text(), "abc123def")
+            self.assertFalse(updater.update_code(d, "owner/ark"))           # same version: no-op
+
+    def test_offline_cycle_just_waits(self):
+        from unittest import mock
+        from ark import updater
+        app = mock.Mock()
+        u = updater.Updater(app)
+        with mock.patch.object(updater, "online", return_value=False):
+            u.cycle()
+        self.assertIn("No internet", u.state["last_result"])
+        app.jobs.start_fn.assert_not_called()
