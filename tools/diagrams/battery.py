@@ -42,8 +42,6 @@ def series_parallel():
     q2, m2 = battery(s, 630, 170)
     s.path(f"M{q1[0]},{q1[1]} L{q1[0]},{q1[1] - 30} L{q2[0]},{q2[1] - 30} L{q2[0]},{q2[1]}", stroke=RED, sw=5)
     s.path(f"M{m1[0]},{m1[1]} L{m1[0]},{m1[1] - 44} L{m2[0]},{m2[1] - 44} L{m2[0]},{m2[1]}", stroke=BLACK, sw=5)
-    s.text(q1[0] - 6, q1[1] - 40, "+ to +", size=13, anchor="end", fill=RED)
-    s.text(m2[0] + 6, m2[1] - 50, "– to –", size=13)
     s.path(f"M{q1[0]},{q1[1] - 30} L{q1[0] - 30},{q1[1] - 30} L{q1[0] - 30},{q1[1] - 80}", stroke=RED, sw=5)
     s.path(f"M{m2[0]},{m2[1] - 44} L{m2[0] + 30},{m2[1] - 44} L{m2[0] + 30},{m2[1] - 80}", stroke=BLACK, sw=5)
     s.text(q1[0] - 30, q1[1] - 86, "+ out (first)", size=13, anchor="middle", fill=RED)
@@ -74,9 +72,9 @@ def power_box():
     s.text(160, 130, "main switch", size=13, anchor="middle")
     s.path(f"M{n[0]},{n[1]} L{n[0]},300 L300,300 L560,300", stroke=BLACK, sw=6)
     # shunt / meter
-    s.rect(250, 286, 60, 28, fill="#ddd", stroke=INK, rx=4)
-    s.text(280, 334, "battery meter", size=12, anchor="middle")
-    s.text(280, 349, "shunt (optional)", size=12, anchor="middle")
+    s.rect(320, 286, 60, 28, fill="#ddd", stroke=INK, rx=4)
+    s.text(350, 334, "battery meter", size=12, anchor="middle")
+    s.text(350, 349, "shunt (optional)", size=12, anchor="middle")
     # bus to devices
     devices = [("Charge controller", "← solar panel", 175), ("Fuse block", "→ lights, radio, fans", 220),
                ("USB charger", "12 V → 5 V phones", 265), ("Inverter", "→ 230/120 V AC", 395)]
@@ -118,11 +116,11 @@ def salvaged_pack():
     # BMS
     s.rect(220, 350, 360, 60, fill=GREEN, stroke=INK, rx=8)
     s.text(400, 376, "3S BMS (protection board)", size=16, weight="bold", anchor="middle", fill="#fff")
-    s.text(400, 396, "balance wires to each group: B0, B1, B2, B3", size=12, anchor="middle", fill="#fff")
+    s.text(400, 396, "balance wires: B–, B1, B2, B+", size=12, anchor="middle", fill="#fff")
     s.path("M90,268 L60,268 L60,380 L220,380", stroke=BLACK, sw=3)
     s.text(55, 330, "B–", size=12, anchor="end")
     for k, x in enumerate((270, 480)):
-        s.line(x, 290, x, 350, stroke=ORANGE, sw=2)
+        s.line(x, 268, x, 350, stroke=ORANGE, sw=2)
     s.text(270, 330, "B1", size=12, anchor="end")
     s.text(480, 330, "B2", size=12, anchor="end")
     s.path("M664,106 L720,106 L720,350", stroke=RED, sw=3)
@@ -154,9 +152,9 @@ def charging():
     s.text(x0 + 530, y0 + 22, "3. FLOAT", size=15, weight="bold", anchor="middle")
     s.text(x0 + 530, y0 + 40, "13.5 V keeps it topped up", size=12, anchor="middle")
     s.path(f"M{x0},{vy(12.0)} C{x0 + 120},{vy(12.9)} {x0 + 180},{vy(13.8)} {x0 + 220},{vy(14.4)} L{x0 + 420},{vy(14.4)} L{x0 + 440},{vy(13.5)} L{x0 + w},{vy(13.5)}", stroke=RED, sw=4)
-    s.text(x0 + 230, vy(14.4) - 10, "voltage", size=13, fill=RED, weight="bold")
+    s.text(x0 + 450, vy(13.5) - 10, "voltage", size=13, fill=RED, weight="bold")
     s.path(f"M{x0},{vy(13.2)} L{x0 + 220},{vy(13.2)} C{x0 + 280},{vy(12.2)} {x0 + 360},{vy(11.8)} {x0 + 420},{vy(11.7)} L{x0 + w},{vy(11.6)}", stroke=BLUE, sw=4, )
-    s.text(x0 + 20, vy(13.2) - 10, "current (amps)", size=13, fill=BLUE, weight="bold")
+    s.text(x0 + 20, vy(13.2) - 10, "current (amps, not to scale)", size=13, fill=BLUE, weight="bold", halo=True)
     s.text(400, 400, "Lithium (LiFePO4): bulk to 14.2–14.6 V, short absorption, then stop or float at 13.5 V.", size=13, anchor="middle")
     s.save(OUT / "charging.svg")
 
