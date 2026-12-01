@@ -25,7 +25,7 @@ a school curriculum for kids. No internet, no app to install, no accounts.
 - **Ask Noah**: a chat with Noah, the AI helper running on the Ark itself. It looks
   up every question in the library and cites sources; when the library doesn't cover
   something it says it's answering from general knowledge.
-- **Dictionary** (downloaded once, ~450 MB): 800,000+ English words from Wiktionary with
+- **Dictionary** (downloaded once, ~550 MB): 800,000+ English words from Wiktionary with
   meanings, examples and translations into all 10 languages. Type a word in any of
   them ("perro", "собака", "狗"), a form ("geese"), a misspelling, or a meaning
   ("fear of heights").
@@ -318,7 +318,7 @@ items, stick to things you have the right to keep.
 ## Dictionary
 
 `scripts/dictionary.py update` downloads English Wiktionary as extracted by
-kaikki.org (~530 MB, resumable) and builds `data/dictionary.sqlite` (~450 MB):
+kaikki.org (~530 MB, resumable) and builds `data/dictionary.sqlite` (~550 MB):
 definitions, an example, pronunciation, synonyms, word origin, every word form,
 and translations into es fr pt de zh ar hi ru vi — indexed both ways, so any of
 the 10 languages can be looked up (English is the bridge between them). Ark does

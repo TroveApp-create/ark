@@ -28,7 +28,7 @@ the owner intends to make it public in GitHub Settings — this session could no
   reason from sources or answer from general knowledge when it says so — never inventing safety-critical
   numbers. Conversation kept in sessionStorage.
 - **Dictionary:** `scripts/dictionary.py` (kaikki.org English Wiktionary → `data/dictionary.sqlite`,
-  ~810k entries, 443 MB; translations are read from both top-level and per-sense `translations`),
+  ~810k entries, ~550 MB; translations are read from both top-level and per-sense `translations`),
   `ark/dictionary.py` (word → form → reverse translation in the user's language → FTS meaning search →
   edit-distance suggestions; `fold()` strips Russian stress/Arabic vowel marks but keeps ñ ü ё),
   `/api/dict`, `/dictionary` page, auto-built by the updater every 90 days (`ARK_AUTO_DICTIONARY`).
