@@ -63,5 +63,10 @@ the owner intends to make it public in GitHub Settings — this session could no
     arcade delivery driving, snake, merge, mines, sudoku, solitaire, checkers, chess, etc.) plus
     competitive multiplayer over the local network and shared leaderboards — no clones of named games
 13. Smart multilingual dictionary (Wiktionary/kaikki data, translations to the 10 languages)
+14. "Ask Noah" AI section: its own page/tile where people chat with Noah (multi-turn). Noah
+    searches the library for each question and answers from what it finds, citing sources; it
+    may reason about what things are (not only exact matches), and when the library has no exact
+    answer it may answer generally from its own knowledge, clearly saying so (no invented doses).
+    Hooks: `/api/ask` in `ark/server.py` (`ask()`), `ai.build_messages` / `SYSTEM_PROMPT` in `ark/ai.py`.
 
 Dropped: the native Apple Silicon Mac build — the owner is happy with Windows and the Raspberry Pi.
