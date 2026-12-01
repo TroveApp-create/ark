@@ -53,6 +53,8 @@ AUTO_UPDATE = _env("AUTO_UPDATE", "on")                 # "off" to disable every
 UPDATE_HOURS = float(_env("UPDATE_HOURS", "6"))
 AUTO_LIBRARY = _env("AUTO_LIBRARY", "essential")        # essential | standard | full | off
 AUTO_DRUGS = _env("AUTO_DRUGS", "on")
+# Build the offline dictionary from Wiktionary (~530 MB download, refreshed every 90 days): "on" or "off".
+AUTO_DICTIONARY = _env("AUTO_DICTIONARY", "on")
 REPO = _env("REPO", "TroveApp-create/ark")
 GITHUB_TOKEN = _env("GITHUB_TOKEN", "")                 # only needed while the repo is private
 

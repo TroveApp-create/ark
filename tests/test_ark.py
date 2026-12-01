@@ -91,6 +91,9 @@ class ArkTest(unittest.TestCase):
         cls.vault_dir = data / "vault"
         make_vault(cls.vault_dir)
         make_fda_labels(data / "drugs-raw")
+        subprocess.run([sys.executable, str(ROOT / "scripts" / "dictionary.py"), "build", "--src",
+                        str(ROOT / "tests" / "dictionary_fixture.jsonl"), "--out", str(data / "dictionary.sqlite")],
+                       check=True, capture_output=True)
         try:
             import make_test_map
             (data / "maps").mkdir()
@@ -323,6 +326,28 @@ class ArkTest(unittest.TestCase):
         body = json.loads(r.read() or b"{}")
         c.close()
         return r.status, body
+
+    def test_dictionary_lookup_forms_translations_and_meanings(self):
+        from urllib.parse import quote
+        r = self.json("/api/dict?w=Water&lang=es")
+        self.assertEqual((r["via"], r["entries"][0]["word"]), ("word", "water"))
+        self.assertEqual(r["entries"][0]["tr"]["es"][0]["w"], "agua")
+        self.assertEqual([t["w"] for t in r["entries"][0]["tr"]["zh"]], ["水"])  # Mandarin only, no dialects
+        r = self.json("/api/dict?w=geese")
+        self.assertEqual((r["via"], r["base"], r["entries"][0]["word"]), ("form", "goose", "goose"))
+        self.assertEqual(self.json("/api/dict?w=ran")["entries"][0]["word"], "run")
+        r = self.json("/api/dict?lang=hi&w=" + quote("दौड़ना"))  # translations listed under a sense
+        self.assertEqual((r["via"], r["entries"][0]["word"]), ("translation", "run"))
+        # Russian stress mark and capital letters don't matter
+        self.assertEqual(self.json("/api/dict?lang=ru&w=" + quote("ВОДА"))["entries"][0]["word"], "water")
+        r = self.json("/api/dict?w=agua&lang=es")
+        self.assertEqual((r["via"], r["from_lang"], r["entries"][0]["word"]), ("translation", "es", "water"))
+        r = self.json("/api/dict?w=fear%20of%20heights")
+        self.assertEqual(r["meanings"][0]["word"], "acrophobia")
+        self.assertIn("water", self.json("/api/dict?w=watr")["suggestions"])
+        r = self.json("/api/search?q=agua&lang=es")
+        self.assertEqual(r["handbook"][0]["source"], "dictionary")
+        self.assertTrue(self.json("/api/dict/info")["available"])
 
     def test_game_leaderboard(self):
         for name, sc in (("Ann", 50), ("Bo<b>", 120), ("Cy", 80)):

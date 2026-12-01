@@ -22,6 +22,10 @@ a school curriculum for kids. No internet, no app to install, no accounts.
 - **Software Vault**: offline GPS apps and maps, operating systems to rebuild a
   PC or this Pi, bootable-USB and rescue tools, everyday programs, and Android
   apps — every file fingerprinted, checked weekly, and repairable.
+- **Dictionary** (downloaded once, ~450 MB): 800,000+ English words from Wiktionary with
+  meanings, examples and translations into all 10 languages. Type a word in any of
+  them ("perro", "собака", "狗"), a form ("geese"), a misspelling, or a meaning
+  ("fear of heights").
 - **Games** (included): 28 original offline games — arcade, puzzles, Solitaire and
   board games (chess, checkers, and more) — with high scores shared by everyone on
   the same Ark, and 📶 multiplayer over the Wi-Fi with no internet.
@@ -57,6 +61,7 @@ variables, or `/etc/systemd/system/ark.service` on the Pi):
 | `ARK_AUTO_UPDATE` | `on` | `off` turns all of this off |
 | `ARK_AUTO_LIBRARY` | `essential` (laptop), `standard` (Pi) | `essential` ~22 GB, `standard` ~113 GB, `full` ~245 GB, or `off` |
 | `ARK_UPDATE_HOURS` | `6` | how often to check |
+| `ARK_AUTO_DICTIONARY` | `on` | `off` skips the ~530 MB Wiktionary dictionary download |
 | `ARK_GITHUB_TOKEN` | — | needed only while the GitHub repo is private |
 
 **Private repo:** a copy made with `git clone` (logged in to GitHub) updates
@@ -306,6 +311,18 @@ fixes damaged bits, not a dead drive.
 **Copyright.** The built-in lists are public-domain books and free/open-source
 software. archive.org also hosts copyrighted material; when you add your own
 items, stick to things you have the right to keep.
+
+## Dictionary
+
+`scripts/dictionary.py update` downloads English Wiktionary as extracted by
+kaikki.org (~530 MB, resumable) and builds `data/dictionary.sqlite` (~450 MB):
+definitions, an example, pronunciation, synonyms, word origin, every word form,
+and translations into es fr pt de zh ar hi ru vi — indexed both ways, so any of
+the 10 languages can be looked up (English is the bridge between them). Ark does
+this by itself when online and refreshes it every 90 days (`ARK_AUTO_DICTIONARY=off`
+to skip). Lookups take a few milliseconds; single-word searches in the main search
+box also show the dictionary entry first. Content: CC BY-SA 4.0, Wiktionary
+contributors.
 
 ## Games
 

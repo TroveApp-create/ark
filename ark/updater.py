@@ -232,6 +232,17 @@ class Updater:
             except (Exception, SystemExit) as e:
                 problems.append("drugs")
                 print(f"Drug Reference: {e}")
+        dic = config.DATA_DIR / "dictionary.sqlite"
+        if config.AUTO_DICTIONARY != "off" and (not dic.exists() or time.time() - dic.stat().st_mtime > 90 * 86400):
+            print("== Dictionary (Wiktionary, every 90 days)")
+            try:
+                sys.path.insert(0, str(config.ROOT / "scripts"))
+                import dictionary as dict_script
+                dict_script.DATA, dict_script.RAW, dict_script.OUT = config.DATA_DIR, config.DATA_DIR / "dictionary-raw", dic
+                dict_script.update(type("A", (), dict(clean=True))())
+            except (Exception, SystemExit) as e:
+                problems.append("dictionary")
+                print(f"Dictionary: {e}")
         self.state["last_result"] = ("Everything is up to date." if not problems
                                      else "Finished with problems: " + ", ".join(problems) + " (see log)")
         if self.state["restart_pending"]:

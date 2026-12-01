@@ -12,6 +12,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from . import ai, config, games
+from .dictionary import Dictionary
 from .drugs import DrugDB
 from .handbook import Handbook, build_index
 from .jobs import Jobs, catalog
@@ -53,6 +54,7 @@ class App:
         self.library = Library()
         self.vault = Vault()
         self.drugs = DrugDB()
+        self.dictionary = Dictionary()
         self.maps = Maps()
         self.jobs = Jobs(self.vault.root)
         self.updater = Updater(self)
@@ -64,7 +66,8 @@ class App:
     def search(self, q, lang="en"):
         def run():
             t0 = time.monotonic()
-            hb = self.handbook.search(q, limit=8, lang=lang) + self.drugs.as_results(q) + self.vault.search(q)
+            hb = (self.dictionary.as_results(q, lang) + self.handbook.search(q, limit=8, lang=lang)
+                  + self.drugs.as_results(q) + self.vault.search(q))
             lib, timed_out = self.library.search(q)
             return dict(query=q, handbook=hb, library=lib, timed_out=timed_out,
                         ms=round((time.monotonic() - t0) * 1000))
@@ -246,13 +249,17 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(app.jobs.status())
         if route == "library":
             return self.send_json({"books": app.library.list(), "errors": app.library.errors})
+        if route == "dict":
+            return self.send_json(app.dictionary.lookup((qs.get("q") or qs.get("w") or [""])[0][:80], lang))
+        if route == "dict/info":
+            return self.send_json(app.dictionary.info())
         if route.startswith("games/"):
             return self.games_get(route[6:], qs)
         if route == "status":
             return self.send_json({"ai": app.model.enabled, "ai_loaded": ai.available(), "books": len(app.library.books),
                                    "guides": len(app.handbook.list_guides()),
                                    "vault": len(app.vault.items),
-                                   "drugs": app.drugs.available})
+                                   "drugs": app.drugs.available, "dictionary": app.dictionary.available})
         return self.send_json({"error": "unknown endpoint"}, 404)
 
     def drugs_api(self, rest, qs, q):
@@ -440,7 +447,7 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_bytes(target.read_bytes(), ctype, cache=cache)
 
     def static(self, path):
-        if path == "/" or path.startswith(("/guide/", "/school", "/section/", "/library", "/books", "/software", "/drugs", "/updates", "/emergency", "/maps")) \
+        if path == "/" or path.startswith(("/guide/", "/school", "/section/", "/library", "/books", "/software", "/drugs", "/updates", "/emergency", "/maps", "/dictionary")) \
                 or path == "/games" or path.startswith("/games/"):
             path = "/index.html"  # single-page app routes
         target = (config.WEB_DIR / path.lstrip("/")).resolve()

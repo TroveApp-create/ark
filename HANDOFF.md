@@ -22,6 +22,11 @@ the owner intends to make it public in GitHub Settings — this session could no
   soldering, local network/intranet), vehicles (maintenance, tire change, engines/transmissions),
   home & crafts — new `home` section tile in `web/app.js` (making clothes, making shoes, making
   drinks, cleaning/soap/laundry, telling time).
+- **Dictionary:** `scripts/dictionary.py` (kaikki.org English Wiktionary → `data/dictionary.sqlite`,
+  ~810k entries, 443 MB; translations are read from both top-level and per-sense `translations`),
+  `ark/dictionary.py` (word → form → reverse translation in the user's language → FTS meaning search →
+  edit-distance suggestions; `fold()` strips Russian stress/Arabic vowel marks but keeps ñ ü ё),
+  `/api/dict`, `/dictionary` page, auto-built by the updater every 90 days (`ARK_AUTO_DICTIONARY`).
 - **Games (28, all original):** hub at `/games`, code in `web/g/` (`kit.js` + one file per game);
   shared leaderboards and Wi-Fi rooms in `ark/games.py` (`/api/games/*`, SSE relay). Board games use
   the kit's `api.board(def)` framework (vs computer / same device / Wi-Fi) and `ArkGames.util.search`.
@@ -44,7 +49,7 @@ the owner intends to make it public in GitHub Settings — this session could no
   PyInstaller (`desktop/`), built by `.github/workflows/build-desktop.yml`, which also saves each app
   to a `download-<platform>` branch. Native Apple Silicon Mac build keeps getting cancelled for lack
   of GitHub macOS arm64 capacity; the Intel .dmg works on all Macs via Rosetta.
-- Tests: `python3 -m unittest tests.test_ark` (32 tests, all passing).
+- Tests: `python3 -m unittest tests.test_ark` (33 tests, all passing).
 
 ## Conventions
 - One guide at a time: diagrams (draw with `tools/diagrams/svg.py`, render-check them), very
@@ -55,9 +60,8 @@ the owner intends to make it public in GitHub Settings — this session could no
 - No injuring traps or weapon content beyond what's already there; keep safety warnings short and practical.
 
 ## Queue (in order) — next up
-Done this session: items 1–11 (all the guides above) and 12 (Games).
+Done this session: items 1–11 (all the guides above), 12 (Games) and 13 (Dictionary).
 
-13. Smart multilingual dictionary (Wiktionary/kaikki data, translations to the 10 languages)
 14. "Ask Noah" AI section: its own page/tile where people chat with Noah (multi-turn). Noah
     searches the library for each question and answers from what it finds, citing sources; it
     may reason about what things are (not only exact matches), and when the library has no exact

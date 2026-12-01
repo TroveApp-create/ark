@@ -26,6 +26,7 @@
     { id: "technology", icon: "📻", name: "Radios & Technology", desc: "How radio works, build radios and antennas, emergency communication" },
     { id: "home", icon: "🧵", name: "Home & Crafts", desc: "Clothes, shoes, drinks, soap and laundry, telling time" },
     { id: "hunting", icon: "🏹", name: T("Hunting & Defense"), desc: T("Spears, bows, slings, knives, bullet casting and reloading") },
+    { id: "dictionary", icon: "🔤", name: "Dictionary", desc: "Meanings, examples and translations between all 10 languages — type a word or describe it", href: "/dictionary" },
     { id: "games", icon: "🎮", name: "Games", desc: "28 offline games: arcade, puzzles, cards and board games, with shared high scores and Wi-Fi multiplayer", href: "/games" },
     { id: "school", icon: "🎒", name: T("School"), desc: T("Math, English, science, and history lessons for kids"), href: "/school" },
     { id: "books", icon: "📖", name: T("Books"), desc: T("Stories and classics for every age, from picture books to adults"), href: "/books" },
@@ -67,6 +68,7 @@
     window.scrollTo(0, 0);
     if (window.ArkGames) ArkGames.stop();
     if (p === "/games" || p.indexOf("/games/") === 0) return showGames(p.slice(7));
+    if (p === "/dictionary") return showDictionary(new URLSearchParams(location.search).get("w") || "");
     if (q) { qInput.value = q; return search(q); }
     if (p.indexOf("/guide/") === 0) return showGuide(decodeURIComponent(p.slice(7)));
     if (p.indexOf("/section/") === 0) return showSection(p.slice(9));
@@ -81,6 +83,54 @@
     if (p.indexOf("/drugs/") === 0) return showDrug(p.slice(7));
     if (p === "/software") return showSoftware();
     return showHome();
+  }
+
+  // ---------- Dictionary ----------
+  var DICT_LANGS = { en: "English", es: "Español", fr: "Français", pt: "Português", de: "Deutsch", zh: "中文", ar: "العربية", hi: "हिन्दी", ru: "Русский", vi: "Tiếng Việt" };
+  function showDictionary(w) {
+    document.title = (w ? w + " — " : "") + "Dictionary — Ark";
+    var lang = arkLang();
+    view.innerHTML = "<h1>🔤 Dictionary</h1>" +
+      '<form id="dict-form" class="g-row" style="justify-content:flex-start"><input id="dict-q" class="drugq" style="flex:1;min-width:0" autocomplete="off" placeholder="A word in any of the 10 languages, or describe it: &quot;fear of heights&quot;" value="' + esc(w) + '"><button>Look up</button></form><div id="dict-out"></div>';
+    var form = document.getElementById("dict-form"), input = document.getElementById("dict-q");
+    form.onsubmit = function (e) { e.preventDefault(); var v = input.value.trim(); if (v) go("/dictionary?w=" + encodeURIComponent(v)); };
+    if (!w) input.focus();
+    var out = document.getElementById("dict-out");
+    fetch("/api/dict/info").then(function (r) { return r.json(); }).then(function (info) {
+      if (!info.available) {
+        out.innerHTML = '<blockquote class="note">The dictionary isn\'t on this Ark yet. It downloads by itself (about 530 MB) the next time Ark is online, or run <code>python3 scripts/dictionary.py update</code>.</blockquote>';
+        return;
+      }
+      if (!w) { out.innerHTML = '<p class="meta">' + Number(info.entries || 0).toLocaleString() + " English words with meanings, examples and translations into Spanish, French, Portuguese, German, Chinese, Arabic, Hindi, Russian and Vietnamese. Type a word in any of these languages — or describe a meaning — to find it. Source: " + esc(info.source || "Wiktionary") + ", " + esc(info.built || "") + ".</p>"; return; }
+      out.innerHTML = "<p>Looking up…</p>";
+      fetch("/api/dict?w=" + encodeURIComponent(w) + "&lang=" + lang).then(function (r) { return r.json(); }).then(function (r) { out.innerHTML = dictHtml(r, lang); });
+    });
+  }
+  function dictLink(word) { return '<a href="/dictionary?w=' + encodeURIComponent(word) + '">' + esc(word) + "</a>"; }
+  function dictHtml(r, lang) {
+    var h = "";
+    if (r.via === "form") h += '<p class="meta">“' + esc(r.query) + "” is a form of " + dictLink(r.base) + ".</p>";
+    if (r.via === "translation") h += '<p class="meta">“' + esc(r.query) + "” (" + esc(DICT_LANGS[r.from_lang] || r.from_lang) + ") in English and other languages:</p>";
+    function entry(e) {
+      var s = '<div class="result"><h2 style="margin:4px 0">' + esc(e.word) + ' <small class="meta">' + esc(e.pos) + (e.ipa ? " · " + esc(e.ipa) : "") + "</small></h2>";
+      var mine = lang !== "en" && e.tr[lang];
+      if (mine) s += '<p style="font-size:20px;margin:4px 0">' + esc(DICT_LANGS[lang]) + ": <b>" + mine.map(function (t) { return dictLink(t.w) + (t.r ? ' <small class="meta">(' + esc(t.r) + ")</small>" : ""); }).join(", ") + "</b></p>";
+      s += "<ol>" + e.senses.map(function (x) { return "<li>" + (x.t.length ? '<small class="meta">(' + esc(x.t.join(", ")) + ")</small> " : "") + esc(x.g) + (x.x ? '<br><i class="meta">“' + esc(x.x) + "”</i>" : "") + "</li>"; }).join("") + "</ol>";
+      if (e.syn.length) s += '<p class="meta">Similar: ' + e.syn.map(dictLink).join(", ") + "</p>";
+      var langs = Object.keys(e.tr).filter(function (l) { return l !== lang; });
+      if (langs.length) s += '<details class="sec"><summary>Translations (' + langs.length + " languages)</summary><table>" + langs.map(function (l) {
+        return "<tr><td><b>" + esc(DICT_LANGS[l]) + "</b></td><td>" + e.tr[l].map(function (t) { return dictLink(t.w) + (t.r ? ' <small class="meta">(' + esc(t.r) + ")</small>" : "") + (t.s ? ' <small class="meta">— ' + esc(t.s) + "</small>" : ""); }).join("<br>") + "</td></tr>";
+      }).join("") + "</table></details>";
+      if (e.etym) s += '<details class="sec"><summary>Word origin</summary><p>' + esc(e.etym) + "</p></details>";
+      return s + "</div>";
+    }
+    h += r.entries.map(entry).join("");
+    if (r.also_lang && r.also_lang.length) h += "<h2>“" + esc(r.query) + "” in " + esc(DICT_LANGS[r.from_lang] || r.from_lang) + "</h2>" + r.also_lang.map(entry).join("");
+    if (r.also_english && r.also_english.length) h += "<h2>Also an English word: “" + esc(r.query) + "”</h2>" + r.also_english.map(entry).join("");
+    if (r.suggestions.length) h += "<p>Did you mean: " + r.suggestions.map(dictLink).join(", ") + "?</p>";
+    if (r.meanings.length) h += "<h2>Words with that meaning</h2>" + r.meanings.map(function (m) { return '<div class="result">' + dictLink(m.word) + ' <small class="meta">' + esc(m.pos) + "</small><div class=\"s\">" + esc(m.gloss) + "</div></div>"; }).join("");
+    if (!h) h = "<p>No match. Try another spelling, or describe the meaning in a few words.</p>";
+    return h + '<p class="meta">From Wiktionary (CC BY-SA 4.0).</p>';
   }
 
   // ---------- Games (loaded on demand from /g/) ----------
