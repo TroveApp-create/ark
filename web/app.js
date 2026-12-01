@@ -24,6 +24,7 @@
     { id: "utilities", icon: "⚡", name: T("Power & Plumbing"), desc: T("Solar and electricity, water systems, plumbing") },
     { id: "vehicles", icon: "🚗", name: "Vehicles & Engines", desc: "Maintenance, repairs, tires, brakes, engines, transmissions, small engines" },
     { id: "technology", icon: "📻", name: "Radios & Technology", desc: "How radio works, build radios and antennas, emergency communication" },
+    { id: "home", icon: "🧵", name: "Home & Crafts", desc: "Clothes, shoes, drinks, soap and laundry, telling time" },
     { id: "hunting", icon: "🏹", name: T("Hunting & Defense"), desc: T("Spears, bows, slings, knives, bullet casting and reloading") },
     { id: "school", icon: "🎒", name: T("School"), desc: T("Math, English, science, and history lessons for kids"), href: "/school" },
     { id: "books", icon: "📖", name: T("Books"), desc: T("Stories and classics for every age, from picture books to adults"), href: "/books" },
