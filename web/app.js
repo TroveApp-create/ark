@@ -26,6 +26,7 @@
     { id: "technology", icon: "📻", name: "Radios & Technology", desc: "How radio works, build radios and antennas, emergency communication" },
     { id: "home", icon: "🧵", name: "Home & Crafts", desc: "Clothes, shoes, drinks, soap and laundry, telling time" },
     { id: "hunting", icon: "🏹", name: T("Hunting & Defense"), desc: T("Spears, bows, slings, knives, bullet casting and reloading") },
+    { id: "games", icon: "🎮", name: "Games", desc: "28 offline games: arcade, puzzles, cards and board games, with shared high scores and Wi-Fi multiplayer", href: "/games" },
     { id: "school", icon: "🎒", name: T("School"), desc: T("Math, English, science, and history lessons for kids"), href: "/school" },
     { id: "books", icon: "📖", name: T("Books"), desc: T("Stories and classics for every age, from picture books to adults"), href: "/books" },
     { id: "software", icon: "💾", name: T("Software Vault"), desc: T("GPS apps, maps, operating systems, rescue tools — checked for corruption"), href: "/software" },
@@ -64,6 +65,8 @@
   function route() {
     var p = location.pathname, q = new URLSearchParams(location.search).get("q");
     window.scrollTo(0, 0);
+    if (window.ArkGames) ArkGames.stop();
+    if (p === "/games" || p.indexOf("/games/") === 0) return showGames(p.slice(7));
     if (q) { qInput.value = q; return search(q); }
     if (p.indexOf("/guide/") === 0) return showGuide(decodeURIComponent(p.slice(7)));
     if (p.indexOf("/section/") === 0) return showSection(p.slice(9));
@@ -78,6 +81,18 @@
     if (p.indexOf("/drugs/") === 0) return showDrug(p.slice(7));
     if (p === "/software") return showSoftware();
     return showHome();
+  }
+
+  // ---------- Games (loaded on demand from /g/) ----------
+  function showGames(id) {
+    function go() { if (id) ArkGames.open(id, view); else ArkGames.hub(view); }
+    if (window.ArkGames) return go();
+    view.innerHTML = "<p>Loading games…</p>";
+    var s = document.createElement("script");
+    s.src = "/g/kit.js";
+    s.onload = go;
+    s.onerror = function () { view.innerHTML = "<p>Games could not be loaded.</p>"; };
+    document.head.appendChild(s);
   }
 
   // ---------- Home ----------

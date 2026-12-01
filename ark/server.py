@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-from . import ai, config
+from . import ai, config, games
 from .drugs import DrugDB
 from .handbook import Handbook, build_index
 from .jobs import Jobs, catalog
@@ -58,6 +58,8 @@ class App:
         self.updater = Updater(self)
         self.cache = LRU()
         self.model = ai.ModelManager()
+        self.scores = games.Scores()
+        self.rooms = games.Rooms()
 
     def search(self, q, lang="en"):
         def run():
@@ -167,6 +169,8 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/updates/run":
             self.app.updater.run_now()
             return self.send_json({"ok": True, "enabled": self.app.updater.state["enabled"]})
+        if url.path.startswith("/api/games/"):
+            return self.games_post(url.path[11:])
         if url.path != "/api/vault/download":
             return self.send_json({"error": "not found"}, 404)
         try:
@@ -242,6 +246,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(app.jobs.status())
         if route == "library":
             return self.send_json({"books": app.library.list(), "errors": app.library.errors})
+        if route.startswith("games/"):
+            return self.games_get(route[6:], qs)
         if route == "status":
             return self.send_json({"ai": app.model.enabled, "ai_loaded": ai.available(), "books": len(app.library.books),
                                    "guides": len(app.handbook.list_guides()),
@@ -291,6 +297,70 @@ class Handler(BaseHTTPRequestHandler):
             event("done", "")
         except (OSError, RuntimeError):
             event("error", "Noah (the AI helper) is off. The search results above still work.")
+
+    # ---- games: shared leaderboards and local multiplayer rooms -----------
+    def games_post(self, action):
+        try:
+            body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 20000)) or b"{}")
+            if not isinstance(body, dict):
+                raise ValueError
+        except ValueError:
+            return self.send_json({"error": "bad request"}, 400)
+        app = self.app
+        try:
+            if action == "score":
+                rank, top = app.scores.add(str(body.get("game")), body.get("name"), body.get("score"),
+                                           bool(body.get("lower")))
+                return self.send_json({"rank": rank, "scores": top})
+            if action == "create":
+                return self.send_json(app.rooms.create(str(body.get("game")), body.get("name"), body.get("max") or 2))
+            if action == "join":
+                return self.send_json(app.rooms.join(str(body.get("room")), body.get("name")))
+            if action == "send":
+                app.rooms.send(str(body.get("room")), str(body.get("token")), body.get("data"))
+                return self.send_json({"ok": True})
+            if action == "leave":
+                app.rooms.leave(str(body.get("room")), str(body.get("token")))
+                return self.send_json({"ok": True})
+        except KeyError as e:
+            return self.send_json({"error": str(e).strip("'")}, 404)
+        except (ValueError, TypeError) as e:
+            return self.send_json({"error": str(e) or "bad request"}, 400)
+        return self.send_json({"error": "unknown endpoint"}, 404)
+
+    def games_get(self, action, qs):
+        arg = lambda k: (qs.get(k) or [""])[0]
+        if action == "scores":
+            return self.send_json(self.app.scores.top(arg("game")))
+        if action == "rooms":
+            return self.send_json(self.app.rooms.list(arg("game")))
+        if action != "events":
+            return self.send_json({"error": "unknown endpoint"}, 404)
+        room, token = arg("room"), arg("token")
+        try:
+            since = int(self.headers.get("Last-Event-ID") or arg("since") or 0)
+        except ValueError:
+            since = 0
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        try:
+            while True:
+                got = self.app.rooms.listen(room, token, since)
+                if got is None:
+                    self.wfile.write(b"event: gone\ndata: {}\n\n")
+                    self.wfile.flush()
+                    return
+                msgs, since = got
+                if msgs:
+                    out = "".join(f"id: {since}\ndata: {json.dumps(m)}\n\n" for m in msgs[-50:])
+                else:
+                    out = ": ping\n\n"
+                self.wfile.write(out.encode())
+                self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            self.app.rooms.leave(room, token)
 
     def zim(self, rest):
         name, _, inner = rest.partition("/")
@@ -370,7 +440,8 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_bytes(target.read_bytes(), ctype, cache=cache)
 
     def static(self, path):
-        if path == "/" or path.startswith(("/guide/", "/school", "/section/", "/library", "/books", "/software", "/drugs", "/updates", "/emergency", "/maps")):
+        if path == "/" or path.startswith(("/guide/", "/school", "/section/", "/library", "/books", "/software", "/drugs", "/updates", "/emergency", "/maps")) \
+                or path == "/games" or path.startswith("/games/"):
             path = "/index.html"  # single-page app routes
         target = (config.WEB_DIR / path.lstrip("/")).resolve()
         if not str(target).startswith(str(config.WEB_DIR.resolve())) or not target.is_file():
