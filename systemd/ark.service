@@ -1,6 +1,7 @@
 [Unit]
 Description=Ark offline knowledge library
-After=network.target
+After=network.target ark-storage.service
+Wants=ark-storage.service
 
 [Service]
 User=ark
@@ -11,7 +12,8 @@ Environment=ARK_IDLE_CLOSE_S=600
 Environment=ARK_LLM_IDLE_STOP_S=600
 # Keep everything current whenever there's internet (code, library, vault, drugs)
 Environment=ARK_AUTO_UPDATE=on
-Environment=ARK_AUTO_LIBRARY=standard
+# auto = sized to the data drive (full on 500 GB+)
+Environment=ARK_AUTO_LIBRARY=auto
 # Translate every guide into all of Ark's languages (needs internet once for the translator)
 Environment=ARK_LANGUAGES=all
 # While the GitHub repo is private, updates need a token (read-only is enough):

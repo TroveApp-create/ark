@@ -59,7 +59,8 @@ AUTO_VAULT = _env("AUTO_VAULT", "essential")
 # Automatic updates whenever there's internet (see ark/updater.py).
 AUTO_UPDATE = _env("AUTO_UPDATE", "on")                 # "off" to disable everything below
 UPDATE_HOURS = float(_env("UPDATE_HOURS", "6"))
-AUTO_LIBRARY = _env("AUTO_LIBRARY", "essential")        # essential | standard | full | off
+AUTO_LIBRARY = _env("AUTO_LIBRARY", "essential")        # auto | essential | standard | full | off
+# "auto" picks by the size of the drive holding the library: full on 450 GB+, standard on 200 GB+, else essential.
 AUTO_DRUGS = _env("AUTO_DRUGS", "on")
 # Build the offline dictionary from Wiktionary (~530 MB download, refreshed every 90 days): "on" or "off".
 AUTO_DICTIONARY = _env("AUTO_DICTIONARY", "on")

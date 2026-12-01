@@ -51,16 +51,34 @@ cat > "$ROOT/etc/ark/ark.env" <<ENV
 ARK_PORT=80
 ARK_OS_MODE=1
 ARK_AUTO_UPDATE=on
-ARK_AUTO_LIBRARY=$ARK_LIBRARY
+ARK_AUTO_LIBRARY=${ARK_LIBRARY:-auto}
 ARK_LANGUAGES=${ARK_LANGUAGES:-all}
 ARK_GITHUB_TOKEN=$ARK_GITHUB_TOKEN
 PYTHONPATH=/opt/ark/pylib
 ENV
 chmod 600 "$ROOT/etc/ark/ark.env"
+# Ark's data lives on the big data drive when one is plugged in (checked at every boot).
+cat > "$ROOT/etc/systemd/system/ark-storage.service" <<UNIT
+[Unit]
+Description=Put Ark's data on the data drive (finds, mounts and links it)
+After=local-fs.target systemd-udev-settle.service
+Before=ark.service
+
+[Service]
+Type=oneshot
+Environment=ARK_USER=$ARK_USER
+ExecStart=/bin/bash /opt/ark/scripts/setup_storage.sh
+RemainAfterExit=yes
+TimeoutStartSec=600
+
+[Install]
+WantedBy=multi-user.target
+UNIT
 cat > "$ROOT/etc/systemd/system/ark.service" <<UNIT
 [Unit]
 Description=Ark offline knowledge library
-After=network.target
+After=network.target ark-storage.service
+Wants=ark-storage.service
 
 [Service]
 User=$ARK_USER
@@ -114,7 +132,7 @@ OnUnitInactiveSec=3h
 WantedBy=timers.target
 UNIT
 run systemctl daemon-reload
-run systemctl enable ark.service ark-verify.timer ark-build-tools.timer
+run systemctl enable ark-storage.service ark.service ark-verify.timer ark-build-tools.timer
 
 # 4. Wi-Fi hotspot + "open any address → Ark" --------------------------------------
 if command -v nmcli >/dev/null || [ -n "$DRY" ]; then

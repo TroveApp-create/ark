@@ -543,6 +543,65 @@ class NoahAutoSetupTest(unittest.TestCase):
                 updater._api, updater.update_code = saved
 
 
+class DataDriveTest(unittest.TestCase):
+    """Ark OS puts its data on the big data drive and sizes the library to it — nothing to do by hand."""
+
+    def test_library_profile_follows_drive_size(self):
+        import shutil
+        from ark import updater
+        from unittest import mock
+        shutil_usage = type(shutil.disk_usage("/"))
+        for total, want in ((1000e9, "full"), (500e9, "full"), (256e9, "standard"), (128e9, "essential")):
+            with mock.patch("shutil.disk_usage", return_value=shutil_usage(total, 0, total)):
+                self.assertEqual(updater.library_profile("auto", ROOT), want)
+        self.assertEqual(updater.library_profile("standard", ROOT), "standard")
+
+    @unittest.skipIf(os.name == "nt", "bash script")
+    def test_storage_script_uses_drive_and_never_formats_a_used_one(self):
+        lsblk_rows = {
+            "partitioned": ['NAME="sda" TYPE="disk" SIZE="64000000000" FSTYPE="" PKNAME=""',
+                            'NAME="sda2" TYPE="part" SIZE="63000000000" FSTYPE="ext4" PKNAME="sda"',
+                            'NAME="sdb" TYPE="disk" SIZE="1000204886016" FSTYPE="" PKNAME=""',
+                            'NAME="sdb1" TYPE="part" SIZE="1000203837440" FSTYPE="exfat" PKNAME="sdb"'],
+            "blank": ['NAME="sda" TYPE="disk" SIZE="64000000000" FSTYPE="" PKNAME=""',
+                      'NAME="sda2" TYPE="part" SIZE="63000000000" FSTYPE="ext4" PKNAME="sda"',
+                      'NAME="sdb" TYPE="disk" SIZE="1000204886016" FSTYPE="" PKNAME=""'],
+            "none": ['NAME="sda" TYPE="disk" SIZE="64000000000" FSTYPE="" PKNAME=""',
+                     'NAME="sda2" TYPE="part" SIZE="63000000000" FSTYPE="ext4" PKNAME="sda"'],
+        }
+        for case, rows in lsblk_rows.items():
+            with self.subTest(case), tempfile.TemporaryDirectory() as d:
+                d = Path(d)
+                fake = d / "bin"
+                fake.mkdir()
+                log = d / "calls.log"
+                (fake / "lsblk").write_text("#!/bin/bash\nif [[ \"$*\" == *-bnPo* ]]; then cat <<'L'\n" + "\n".join(rows) +
+                                            "\nL\nelif [[ \"$*\" == *PKNAME* ]]; then echo sda; fi\n")
+                for tool in ("findmnt", "udevadm", "blkid", "wipefs", "mount", "umount", "mountpoint", "mkfs.ext4",
+                             "chown", "sleep"):
+                    body = f'echo "{tool} $*" >> "{log}"\n'
+                    body += {"findmnt": "echo /dev/sda2\n", "mountpoint": "exit 1\n"}.get(tool, "")
+                    (fake / tool).write_text("#!/bin/bash\n" + body)
+                for f in fake.iterdir():
+                    f.chmod(0o755)
+                data = d / "opt" / "ark" / "data"
+                (data / "zim").mkdir(parents=True)
+                (data / "zim" / "book.zim").write_text("x")
+                env = dict(os.environ, PATH=f"{fake}:{os.environ['PATH']}", ARK_DEST=str(d / "opt" / "ark"),
+                           ARK_MNT=str(d / "mnt"))
+                out = subprocess.run(["bash", str(ROOT / "scripts" / "setup_storage.sh")], env=env,
+                                     capture_output=True, text=True).stdout
+                calls = log.read_text() if log.exists() else ""
+                if case == "none":
+                    self.assertIn("no data drive", out)
+                    self.assertTrue((data / "zim" / "book.zim").exists())
+                    continue
+                self.assertEqual("mkfs.ext4" in calls, case == "blank", calls)   # only a blank drive is formatted
+                self.assertIn("/dev/sdb1" if case == "partitioned" else "/dev/sdb", out)
+                self.assertTrue(data.is_symlink())
+                self.assertTrue((d / "mnt" / "ark-data" / "zim" / "book.zim").exists())  # earlier downloads moved over
+
+
 class VaultToolTest(unittest.TestCase):
     """scripts/vault.py verify / protect / repair against a real corrupted file."""
 

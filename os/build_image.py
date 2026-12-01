@@ -9,7 +9,7 @@ screen. Needs only Python 3, mtools and xz — no root, no mounting.
     python3 os/build_image.py                          # downloads Raspberry Pi OS (desktop)
     python3 os/build_image.py --base raspios.img.xz    # or use an image you already have
     python3 os/build_image.py --lite                   # no screen: hotspot only, smaller
-Options: --ssid "Ark Library" --wifi-password secret --password ark --library standard
+Options: --ssid "Ark Library" --wifi-password secret --password ark --library auto
 
 Write the result to an SD card with Raspberry Pi Imager ("Use custom") or
 balenaEtcher/Rufus. Don't use Imager's own customisation settings with it.
@@ -163,8 +163,9 @@ def main():
     p.add_argument("--wifi-password", default="", help="leave empty for an open network")
     p.add_argument("--languages", default="all", help='guides to machine-translate, e.g. "es,fr", "all" or ""')
     p.add_argument("--country", default="US", help="Wi-Fi country code (2 letters), required for the hotspot")
-    p.add_argument("--library", default="standard", choices=["essential", "standard", "full", "off"],
-                   help="library set to download automatically whenever it has internet")
+    p.add_argument("--library", default="auto", choices=["auto", "essential", "standard", "full", "off"],
+                   help="library set to download automatically whenever it has internet "
+                        "(auto: sized to the data drive — full on a 500 GB+ drive)")
     p.add_argument("--github-token", default=os.environ.get("ARK_GITHUB_TOKEN", ""),
                    help="read-only token, only needed while the repo is private")
     p.add_argument("--out", help="output .img.xz")

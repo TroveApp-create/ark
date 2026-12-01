@@ -181,7 +181,14 @@ on, and the Pi **is** Ark. No setup, no internet needed.
 
 **Flash it:** Raspberry Pi Imager → *Choose OS* → *Use custom* → pick the
 `.img.xz` → choose the SD card → **No** to "apply OS customisation settings".
-Use a 32 GB+ card for Ark alone, 128–256 GB+ for the library (or add a USB SSD).
+Use a 32 GB+ card or USB stick for the system, and plug in a **data drive** (USB
+SSD or hard drive, 256 GB–1 TB+). Ark OS finds it at every boot, mounts it and
+keeps all its data there — nothing to set up. It uses the drive's existing
+format (ext4, exFAT, NTFS) and keeps any files already on it; only a brand-new,
+completely blank drive is formatted. The library is sized to the drive
+automatically: **full** (Wikipedia with pictures, 60,000 books…) on 500 GB+,
+**standard** on 200 GB+, **essential** below that. Without a drive, Ark keeps its
+data on the system disk and moves it over when you add one.
 
 **Defaults:** login `ark` / `ark` (change it: `passwd`), Wi-Fi "Ark Library"
 (open unless you set a password), Ark at http://10.42.0.1 from any device.
@@ -207,7 +214,7 @@ with the library copied (`rsync -a /opt/ark/data/ /media/backup/`).
 ## Setup (needs internet once)
 
 1. Flash **Raspberry Pi OS (64-bit, Bookworm or newer)** with Raspberry Pi Imager.
-2. Mount the SSD at `/opt/ark/data` (or symlink it there).
+2. Plug in the data drive (SSD). The installer sets Ark up to use it automatically.
 3. Install:
    ```bash
    git clone <this repo> ark && cd ark

@@ -128,6 +128,19 @@ def update_desktop_copy(app_dir, repo, token="", branch="main"):
     return True
 
 
+def library_profile(setting=None, path=None):
+    """Resolve ARK_AUTO_LIBRARY; "auto" sizes the library to the drive it lives on."""
+    setting = setting or config.AUTO_LIBRARY
+    if setting != "auto":
+        return setting
+    path = Path(path or config.ZIM_DIR)
+    while not path.exists() and path != path.parent:
+        path = path.parent
+    total = shutil.disk_usage(path).total
+    # full ≈ 245 GB + other languages' Wikipedias + maps + vault; standard ≈ 113 GB
+    return "full" if total >= 450e9 else "standard" if total >= 200e9 else "essential"
+
+
 class Updater:
     def __init__(self, app):
         self.app = app
@@ -136,7 +149,7 @@ class Updater:
         self._wake = threading.Event()
 
     def status(self):
-        return dict(self.state, library_profile=config.AUTO_LIBRARY, every_hours=config.UPDATE_HOURS)
+        return dict(self.state, library_profile=library_profile(), every_hours=config.UPDATE_HOURS)
 
     def start(self):
         if self.state["enabled"]:
@@ -196,14 +209,15 @@ class Updater:
         except Exception as e:
             problems.append("vault")
             print(f"Vault: {e}")
-        if config.AUTO_LIBRARY != "off":
-            print(f"== Library ({config.AUTO_LIBRARY} profile)")
+        profile = library_profile()
+        if profile != "off":
+            print(f"== Library ({profile} profile" + (", sized to this drive)" if config.AUTO_LIBRARY == "auto" else ")"))
             try:
                 sys.path.insert(0, str(config.ROOT / "scripts"))
                 import download_content
                 download_content.ZIM_DIR = config.ZIM_DIR
                 download_content.MODEL_DIR = config.DATA_DIR / "models"
-                if download_content.sync(config.AUTO_LIBRARY, library=self.app.library):
+                if download_content.sync(profile, library=self.app.library):
                     problems.append("library")
             except Exception as e:
                 problems.append("library")
@@ -222,11 +236,11 @@ class Updater:
             except Exception as e:
                 problems.append("translations")
                 print(f"Translations: {e}")
-            if config.AUTO_LIBRARY != "off":
+            if profile != "off":
                 try:
                     import download_content
                     names = ["es", "fr", "pt", "de", "zh", "ar", "hi", "ru", "vi"] if langs == ["all"] else langs
-                    kind = "mini" if config.AUTO_LIBRARY == "essential" else "nopic"
+                    kind = "mini" if profile == "essential" else "nopic"
                     download_content.sync(None, extra=[f"wikipedia_{l}_all_{kind}" for l in names], library=self.app.library)
                 except Exception as e:
                     print(f"Wikipedia in other languages: {e}")
