@@ -14,7 +14,7 @@ the owner intends to make it public in GitHub Settings — this session could no
   match), Kiwix ZIM library search (Wikipedia etc.), local llama.cpp AI named **Noah**, always on by default (`ARK_LLM_ALWAYS_ON=off` for on-demand).
 - **Guides with SVG diagrams** (diagram sources in `tools/diagrams/*.py`, output in `content/img/`):
   survival (fire, shelter, water, food, knots, navigation, cooking, edible berries, growing food),
-  medical (first aid, illness & sanitation, common illnesses, wounds & injuries, medicines),
+  medical (first aid, illness & sanitation, common illnesses, wounds & injuries, medicines, fitness & calisthenics),
   build (tools, framing a house, perimeter & walls, welding, building a door, building a basement,
   digging holes), utilities (electricity/solar, plumbing, making fuel, making gasoline & diesel,
   batteries & power banks, power generation), hunting (handmade weapons, bullet casting &
