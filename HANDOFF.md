@@ -15,10 +15,13 @@ the owner intends to make it public in GitHub Settings — this session could no
 - **Guides with SVG diagrams** (diagram sources in `tools/diagrams/*.py`, output in `content/img/`):
   survival (fire, shelter, water, food, knots, navigation, cooking, edible berries, growing food),
   medical (first aid, illness & sanitation, common illnesses, wounds & injuries, medicines),
-  build (tools, framing a house, perimeter & walls, welding), utilities (electricity/solar,
-  plumbing, making fuel, making gasoline & diesel), hunting (handmade weapons, bullet casting &
+  build (tools, framing a house, perimeter & walls, welding, building a door, building a basement,
+  digging holes), utilities (electricity/solar, plumbing, making fuel, making gasoline & diesel,
+  batteries & power banks, power generation), hunting (handmade weapons, bullet casting &
   reloading — no powder charges, no homemade powder/primers), technology (radios, radio control,
-  soldering), vehicles (maintenance, tire change, engines/transmissions).
+  soldering, local network/intranet), vehicles (maintenance, tire change, engines/transmissions),
+  home & crafts — new `home` section tile in `web/app.js` (making clothes, making shoes, making
+  drinks, cleaning/soap/laundry, telling time).
 - **School:** math, English, science, history lessons; interactive `:::quiz` blocks in every
   lesson and a final test per subject; math practice game.
 - **10 languages:** UI strings in `web/i18n.js`; hand-written emergency cards `content/emergency/<lang>.md`;
@@ -48,17 +51,8 @@ the owner intends to make it public in GitHub Settings — this session could no
 - No injuring traps or weapon content beyond what's already there; keep safety warnings short and practical.
 
 ## Queue (in order) — next up
-1. Battery power source guide (banks, series/parallel, power box, salvaged cells, charging)
-2. How to build a door
-3. How to build a basement
-4. How to dig a hole
-5. How to make clothes
-6. How to make shoes
-7. How to make drinks
-8. Power generation (all types)
-9. Local network / intranet guide (incl. running Ark's multiplayer games with no internet)
-10. Cleaning agents, soap, detergent, laundry
-11. Telling time (analog clocks + without clocks)
+Done this session: items 1–11 (all the guides above).
+
 12. Games section: 25+ ORIGINAL offline games in classic genres (falling-block, block-placement,
     arcade delivery driving, snake, merge, mines, sudoku, solitaire, checkers, chess, etc.) plus
     competitive multiplayer over the local network and shared leaderboards — no clones of named games
