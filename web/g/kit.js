@@ -404,8 +404,33 @@
       }).join("");
   }
 
+  // Minimax with alpha-beta for 2-player board games (works when turns don't strictly alternate).
+  // evaluate(s, me) scores a position from `me`'s point of view; terminal results score ±1e6.
+  function search(def, s, depth, evaluate, order) {
+    var me = def.turn(s);
+    function val(st, d, alpha, beta) {
+      var r = def.result(st);
+      if (r != null) return r === "draw" ? 0 : (r === me ? 1e6 + d : -1e6 - d);
+      if (d === 0) return evaluate(st, me);
+      var ms = def.moves(st); if (order) ms = order(st, ms);
+      if (!ms.length) return evaluate(st, me);
+      var maxing = def.turn(st) === me, best = maxing ? -Infinity : Infinity;
+      for (var i = 0; i < ms.length; i++) {
+        var v = val(def.apply(st, ms[i]), d - 1, alpha, beta);
+        if (maxing) { if (v > best) best = v; if (best > alpha) alpha = best; }
+        else { if (v < best) best = v; if (best < beta) beta = best; }
+        if (beta <= alpha) break;
+      }
+      return best;
+    }
+    var moves = shuffle(def.moves(s).slice()); if (order) moves = order(s, moves);
+    var bestM = moves[0], bestV = -Infinity;
+    moves.forEach(function (m) { var v = val(def.apply(s, m), depth - 1, -Infinity, Infinity); if (v > bestV) { bestV = v; bestM = m; } });
+    return bestM;
+  }
+
   window.ArkGames = {
     catalog: CATALOG, register: function (id, g) { games[id] = g; }, open: open, hub: hub, stop: stop,
-    util: { el: el, esc: esc, rnd: rnd, shuffle: shuffle }
+    util: { el: el, esc: esc, rnd: rnd, shuffle: shuffle, search: search }
   };
 })();
