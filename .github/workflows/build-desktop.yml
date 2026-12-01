@@ -1,4 +1,4 @@
-name: Build desktop apps (Windows .exe, Mac .dmg)
+name: Build desktop app (Windows .exe)
 
 on:
   workflow_dispatch:
@@ -16,10 +16,8 @@ jobs:
         include:
           - os: windows-latest
             label: windows
-          - os: macos-14            # Apple Silicon (M1/M2/M3/M4)
-            label: mac-apple-silicon
-          - os: macos-15-intel      # Intel Macs
-            label: mac-intel
+          # Mac builds were dropped (GitHub kept cancelling them for lack of Mac runners);
+          # Macs run Ark with start.command instead.
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
@@ -36,13 +34,8 @@ jobs:
         run: |
           VER=$(cat os/VERSION)
           mkdir -p out
-          if [ "${{ runner.os }}" = "Windows" ]; then
-            cp dist/Ark.exe "out/Ark-$VER-windows.exe"
-            python desktop/smoke_test.py dist/Ark.exe
-          else
-            python desktop/smoke_test.py dist/Ark.app/Contents/MacOS/Ark
-            hdiutil create -volname "Ark $VER" -srcfolder dist/Ark.app -ov -format UDZO "out/Ark-$VER-${{ matrix.label }}.dmg"
-          fi
+          cp dist/Ark.exe "out/Ark-$VER-windows.exe"
+          python desktop/smoke_test.py dist/Ark.exe
           ls -la out
       - uses: actions/upload-artifact@v4
         with:
