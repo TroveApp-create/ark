@@ -5,13 +5,12 @@ Tokens are streamed so the first words appear as fast as the hardware allows.
 """
 import http.client
 import json
-import shlex
 import subprocess
 import threading
 import time
 from urllib.parse import urlparse
 
-from . import config
+from . import ai_setup, config
 
 SYSTEM_PROMPT = (
     "You are Noah, the helper inside Ark: a calm, warm and honest companion built into an offline library, "
@@ -101,24 +100,25 @@ class ModelManager:
         self.last_used = 0.0
         self.lock = threading.Lock()
         self.active = 0
-        if config.LLM_COMMAND:
-            if config.LLM_ALWAYS_ON:
-                threading.Thread(target=self._keeper, daemon=True, name="llm-keeper").start()
-            else:
-                threading.Thread(target=self._reaper, daemon=True, name="llm-reaper").start()
+        # the AI may be installed later by the updater, so these threads always run
+        if config.LLM_ALWAYS_ON:
+            threading.Thread(target=self._keeper, daemon=True, name="llm-keeper").start()
+        else:
+            threading.Thread(target=self._reaper, daemon=True, name="llm-reaper").start()
 
     @property
     def enabled(self):
-        return bool(config.LLM_COMMAND) or available()
+        return bool(ai_setup.argv()) or available()
 
     def ensure_running(self):
         if available():
             return True
-        if not config.LLM_COMMAND:
+        argv = ai_setup.argv()
+        if not argv:
             return False
         with self.lock:
             if self.proc is None or self.proc.poll() is not None:
-                self.proc = subprocess.Popen(shlex.split(config.LLM_COMMAND),
+                self.proc = subprocess.Popen(argv,
                                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         deadline = time.monotonic() + config.LLM_START_TIMEOUT_S
         while time.monotonic() < deadline:

@@ -51,10 +51,15 @@ at the bottom of every page):
 1. **Ark itself**: new guides, fixes and features from GitHub. It restarts
    itself to use them (only when nothing is downloading). Local edits are never
    overwritten.
-2. **Software Vault essentials** that aren't saved yet.
-3. **The library**: downloads the chosen set and swaps in newer monthly
+   The Windows and Mac apps update the same way: the newest Ark is kept in
+   `~/Ark/data/app` and the app restarts into it (if it ever fails to start,
+   the app falls back to its built-in version).
+2. **Noah, the AI helper**: installed the first time (see below), then kept
+   current.
+3. **Software Vault essentials** that aren't saved yet.
+4. **The library**: downloads the chosen set and swaps in newer monthly
    versions, deleting the old copy afterwards. It always leaves 5 GB free.
-4. **The Drug Reference**, refreshed monthly.
+5. **The Drug Reference**, refreshed monthly, and the **Dictionary** every 90 days.
 
 With no internet everything keeps working; it just waits. Settings (environment
 variables, or `/etc/systemd/system/ark.service` on the Pi):
@@ -136,13 +141,14 @@ refresh it). Without it, everything except the Wikipedia library still works.
 `set ARK_HOST=0.0.0.0`) and other devices on the same network can open
 `http://<laptop's IP>:8000`.
 
-**AI helper (Noah) on a laptop (optional):** download a `llama-server` build for your
-system from the llama.cpp releases page and a model with
-`download_content.py --model small`, then set
-`ARK_LLM_COMMAND="path/to/llama-server -m data/models/model.gguf --port 8081"`
-before starting. Noah starts with Ark and stays loaded (restarting itself if it
-ever crashes); set `ARK_LLM_ALWAYS_ON=off` to load it only when asked and unload
-it after 10 idle minutes, which saves 1–2 GB of RAM and battery.
+**Noah, the AI helper, installs itself** — on the Pi, laptops and the desktop apps.
+The first time Ark is online it downloads a llama.cpp server built for your system
+(or builds it from source on a Pi without a ready-made one; Ark OS installs the
+compiler tools for that by itself) and a small model (~1 GB; a smaller one on
+computers with under 3 GB of RAM) into `data/ai/`, then keeps it updated. Noah
+starts with Ark and stays loaded; `ARK_LLM_ALWAYS_ON=off` loads it only when asked,
+`ARK_AUTO_AI=off` skips the install, `ARK_AI_MODEL=small|tiny` picks the model,
+and `ARK_LLM_COMMAND` uses your own llama-server instead.
 
 ## Ark OS (test build 000.001.002)
 

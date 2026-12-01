@@ -5,7 +5,8 @@ from pathlib import Path
 import sys
 
 # In the desktop app (PyInstaller) the code, guides and web pages are unpacked to sys._MEIPASS.
-ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
+# ARK_ROOT points the desktop app at a newer copy of Ark downloaded by the updater (data/app).
+ROOT = Path(os.environ.get("ARK_ROOT") or getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
 
 
 def _env(name, default):
@@ -44,6 +45,10 @@ LLM_IDLE_STOP_S = int(_env("LLM_IDLE_STOP_S", "600"))
 LLM_ALWAYS_ON = _env("LLM_ALWAYS_ON", "on").lower() not in ("off", "0", "no", "false")
 # Command to launch llama-server. Empty = assume it is managed elsewhere.
 LLM_COMMAND = _env("LLM_COMMAND", "")
+# Install Noah automatically when online (llama.cpp + a small model in data/ai/): "on" or "off".
+AUTO_AI = _env("AUTO_AI", "on")
+# Which model: "auto" (small if the computer has 3 GB+ of RAM, else tiny), "small" or "tiny".
+AI_MODEL = _env("AI_MODEL", "auto")
 LLM_START_TIMEOUT_S = int(_env("LLM_START_TIMEOUT_S", "60"))
 
 # Fetch the Software Vault's small essential apps automatically when online:
@@ -74,3 +79,6 @@ MAPS = _env("MAPS", "world")
 
 # Running as the Windows/Mac desktop app: shows a Quit button, no self-update of code.
 DESKTOP = _env("DESKTOP", "") == "1"
+
+# Set by the server at start-up (the desktop app may pick a free port).
+PORT_IN_USE = None

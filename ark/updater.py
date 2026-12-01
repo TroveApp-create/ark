@@ -22,7 +22,7 @@ import zipfile
 from datetime import datetime
 from pathlib import Path
 
-from . import config
+from . import ai_setup, config
 
 RESTART_EXIT_CODE = 3   # start scripts and systemd start Ark again on this code
 SKIP_ON_UPDATE = {"data", "venv", "wheels", ".git", ".ark_version", "llama.cpp"}
@@ -107,6 +107,27 @@ def update_code(root, repo, token="", branch="main"):
     return True
 
 
+def update_desktop_copy(app_dir, repo, token="", branch="main"):
+    """Desktop app: keep the newest Ark in app_dir, swapped in whole so a broken download never mixes versions."""
+    app_dir = Path(app_dir)
+    sha = json.load(_api(f"https://api.github.com/repos/{repo}/commits/{branch}", token))["sha"]
+    have = (app_dir / ".ark_version").read_text().strip() if (app_dir / ".ark_version").exists() else ""
+    if have == sha:
+        print("Ark is up to date.")
+        return False
+    nxt, old = app_dir.with_name(app_dir.name + ".next"), app_dir.with_name(app_dir.name + ".old")
+    shutil.rmtree(nxt, ignore_errors=True)
+    nxt.mkdir(parents=True)
+    update_code(nxt, repo, token, branch)
+    shutil.rmtree(old, ignore_errors=True)
+    if app_dir.exists():
+        app_dir.replace(old)
+    nxt.replace(app_dir)
+    shutil.rmtree(old, ignore_errors=True)
+    print("The new version starts when Ark restarts (in a moment, once nothing is downloading).")
+    return True
+
+
 class Updater:
     def __init__(self, app):
         self.app = app
@@ -152,7 +173,9 @@ class Updater:
         print(f"== Checking for Ark updates ({datetime.now():%Y-%m-%d %H:%M})")
         try:
             if getattr(sys, "frozen", False):
-                print("Desktop app: new versions of Ark come as a new .exe/.dmg download.")
+                # desktop app: keep the newest Ark in data/app; the app starts from it next time
+                if update_desktop_copy(config.DATA_DIR / "app", config.REPO, config.GITHUB_TOKEN):
+                    self.state["restart_pending"] = True
             elif update_code(config.ROOT, config.REPO, config.GITHUB_TOKEN):
                 self.state["restart_pending"] = True
         except Exception as e:
@@ -160,6 +183,13 @@ class Updater:
             print(f"Could not update Ark's code: {e}")
             if "404" in str(e) or "401" in str(e):
                 print("  (The repository is private: set ARK_GITHUB_TOKEN, or install Ark with git clone.)")
+        if config.AUTO_AI != "off" and not config.LLM_COMMAND:
+            print("== Noah (the AI helper)")
+            try:
+                ai_setup.ensure(log=print)
+            except Exception as e:
+                problems.append("noah")
+                print(f"Noah: {e}")
         print("== Software Vault essentials")
         try:
             self.app.jobs.fetch_missing_essentials()
@@ -273,5 +303,11 @@ class Updater:
         def go():
             while self.app.jobs.running or self.app.model.active:
                 time.sleep(5)
+            if getattr(sys, "frozen", False):  # desktop app: start the new version, then leave
+                self.app.model.stop()
+                env = dict(os.environ, ARK_RESTART_DELAY="2", ARK_NO_BROWSER="1", ARK_PORT=str(config.PORT_IN_USE or ""))
+                env.pop("ARK_ROOT", None); env.pop("ARK_CONTENT_DIR", None); env.pop("ARK_WEB_DIR", None)
+                subprocess.Popen([sys.executable], env=env, close_fds=True)
+                os._exit(0)
             os._exit(RESTART_EXIT_CODE)
         threading.Thread(target=go, daemon=True).start()

@@ -20,7 +20,16 @@ if spec and spec.origin:
             binaries.append((str(lib), extra))
 # helper scripts are imported at runtime (downloads, maps, drugs...) — bundle them and their imports
 hidden += ["vault", "catalog_vault", "download_content", "drugs", "photos", "maps", "translate",
-           "xml.etree.ElementTree", "lzma", "tarfile", "zipfile", "sqlite3", "fnmatch", "zlib", "webbrowser"]
+           "xml.etree.ElementTree", "lzma", "tarfile", "zipfile", "sqlite3", "fnmatch", "zlib", "webbrowser",
+           "dictionary"]
+# Ark updates itself inside the desktop app (newer code is downloaded to ~/Ark/data/app), so bundle the
+# standard-library modules newer versions are likely to use even if this version doesn't.
+hidden += ["ctypes", "unicodedata", "platform", "secrets", "shlex", "gzip", "bz2", "csv", "hashlib", "hmac", "random",
+           "statistics", "difflib", "textwrap", "string", "heapq", "bisect", "decimal", "fractions", "queue",
+           "concurrent.futures", "html", "html.parser", "xml.dom.minidom", "email", "email.utils", "base64",
+           "binascii", "struct", "copy", "itertools", "functools", "collections", "contextlib", "dataclasses",
+           "argparse", "glob", "getpass", "locale", "mimetypes", "selectors", "signal", "socketserver", "ssl",
+           "http.client", "http.server", "urllib.parse", "urllib.request", "math", "operator", "weakref", "pprint"]
 
 a = Analysis([str(ROOT / "desktop" / "ark_app.py")], pathex=[str(ROOT), str(ROOT / "scripts")],
              datas=datas, binaries=binaries, hiddenimports=hidden, excludes=["tkinter", "argostranslate", "torch"])

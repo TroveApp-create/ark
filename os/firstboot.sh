@@ -85,8 +85,36 @@ $ARK_USER ALL=(root) NOPASSWD: /usr/bin/systemctl reboot, /usr/bin/systemctl pow
 SUDO
 chmod 440 "$ROOT/etc/sudoers.d/ark"
 chown -R "$ARK_USER:" "$DEST" 2>/dev/null || true
+# Noah (the AI) installs itself when online. llama.cpp has no ready-made build for every Pi system,
+# so make sure the compiler tools are there to build it: once the Pi has internet, install them once.
+cat > "$ROOT/etc/systemd/system/ark-build-tools.service" <<'UNIT'
+[Unit]
+Description=Install compiler tools for building Noah's AI server (one time, needs internet)
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=!/var/lib/ark/build-tools.done
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends cmake g++ make && mkdir -p /var/lib/ark && touch /var/lib/ark/build-tools.done'
+TimeoutStartSec=1800
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+cat > "$ROOT/etc/systemd/system/ark-build-tools.timer" <<'UNIT'
+[Unit]
+Description=Retry installing compiler tools for Noah every few hours until it works
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=3h
+
+[Install]
+WantedBy=timers.target
+UNIT
 run systemctl daemon-reload
-run systemctl enable ark.service ark-verify.timer
+run systemctl enable ark.service ark-verify.timer ark-build-tools.timer
 
 # 4. Wi-Fi hotspot + "open any address → Ark" --------------------------------------
 if command -v nmcli >/dev/null || [ -n "$DRY" ]; then

@@ -22,6 +22,13 @@ the owner intends to make it public in GitHub Settings — this session could no
   soldering, local network/intranet), vehicles (maintenance, tire change, engines/transmissions),
   home & crafts — new `home` section tile in `web/app.js` (making clothes, making shoes, making
   drinks, cleaning/soap/laundry, telling time).
+- **Everything installs/updates itself** (owner's request: nothing should need running Python by hand):
+  `ark/ai_setup.py` installs Noah (llama.cpp build for the platform from the newest numbered release —
+  `/releases/latest` is a tag without builds — `.zip` on Windows, `.tar.gz` on Linux/Mac, Pi = ubuntu-arm64,
+  else build from source; Qwen2.5 1.5B or 0.5B by RAM) from the updater, before the library download.
+  Ark OS adds `ark-build-tools.timer` (apt cmake/g++ once online). Desktop apps update into
+  `~/Ark/data/app` (`update_desktop_copy`, swapped in whole) and `desktop/ark_app.py` starts from it via
+  `ARK_ROOT`, falling back to the bundle; the spec bundles extra stdlib modules for newer code.
 - **Ask Noah (chat):** `/noah` page (web/app.js `showNoah`), `POST /api/chat` (ark/server.py `chat()`):
   each message is searched in the library (short follow-ups are searched together with the previous
   question), history is trimmed to `ARK_LLM_CHAT_HISTORY_CHARS`, and `ai.CHAT_SYSTEM_PROMPT` lets Noah
@@ -54,7 +61,7 @@ the owner intends to make it public in GitHub Settings — this session could no
   PyInstaller (`desktop/`), built by `.github/workflows/build-desktop.yml`, which also saves each app
   to a `download-<platform>` branch. Native Apple Silicon Mac build keeps getting cancelled for lack
   of GitHub macOS arm64 capacity; the Intel .dmg works on all Macs via Rosetta.
-- Tests: `python3 -m unittest tests.test_ark` (34 tests, all passing).
+- Tests: `python3 -m unittest tests.test_ark` (37 tests, all passing).
 
 ## Conventions
 - One guide at a time: diagrams (draw with `tools/diagrams/svg.py`, render-check them), very

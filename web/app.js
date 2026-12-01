@@ -97,7 +97,7 @@
       '<div class="g-row" style="justify-content:space-between"><button type="button" id="chat-new" class="secondary">New conversation</button><button id="chat-send">Send</button></div></form></div>';
     var log = document.getElementById("chat-log"), input = document.getElementById("chat-in"), form = document.getElementById("chat-form"), busy = false;
     fetch("/api/status").then(function (r) { return r.json(); }).then(function (st) {
-      if (!st.ai) document.getElementById("noah-off").innerHTML = '<blockquote class="note">Noah isn\'t set up on this Ark yet (it needs a local AI model — see the README). Your questions will still search the library.</blockquote>';
+      if (!st.ai) document.getElementById("noah-off").innerHTML = '<blockquote class="note">Noah isn\'t installed on this Ark yet — it installs itself (about 1 GB) the next time Ark is online. Until then your questions still search the library.</blockquote>';
     }).catch(function () {});
     function save() { try { sessionStorage.setItem("ark-noah", JSON.stringify(convo.slice(-30))); } catch (e) { /* storage full */ } }
     function bubble(m) {

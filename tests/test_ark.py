@@ -463,6 +463,86 @@ class AlwaysOnAITest(unittest.TestCase):
             config.LLM_URL, config.LLM_COMMAND, config.LLM_ALWAYS_ON = saved
 
 
+class NoahAutoSetupTest(unittest.TestCase):
+    """ark/ai_setup.py installs llama-server + a model by itself (here from local fake downloads)."""
+
+    def test_picks_the_right_download_for_each_system(self):
+        from ark import ai_setup
+        rel = {"assets": [{"name": n} for n in (  # names as published for llama.cpp b12898
+               "llama-b1-bin-win-cpu-x64.zip", "llama-b1-bin-win-cuda-12.4-x64.zip", "cudart-llama-bin-win-cuda-12.4-x64.zip",
+               "llama-b1-bin-win-cpu-arm64.zip", "llama-b1-bin-macos-arm64.tar.gz", "llama-b1-bin-macos-x64.tar.gz",
+               "llama-b1-bin-ubuntu-x64.tar.gz", "llama-b1-bin-ubuntu-vulkan-x64.tar.gz", "llama-b1-bin-ubuntu-arm64.tar.gz",
+               "llama-b1-bin-linux-arm64-snapdragon.tar.gz", "llama-b1-bin-ubuntu-vulkan-arm64.tar.gz")]}
+        pick = lambda sysname, mach: (ai_setup.pick_asset(rel, ai_setup.asset_patterns(sysname, mach)) or {}).get("name")
+        self.assertEqual(pick("Windows", "AMD64"), "llama-b1-bin-win-cpu-x64.zip")
+        self.assertEqual(pick("Windows", "ARM64"), "llama-b1-bin-win-cpu-arm64.zip")
+        self.assertEqual(pick("Darwin", "arm64"), "llama-b1-bin-macos-arm64.tar.gz")
+        self.assertEqual(pick("Linux", "x86_64"), "llama-b1-bin-ubuntu-x64.tar.gz")
+        self.assertEqual(pick("Linux", "aarch64"), "llama-b1-bin-ubuntu-arm64.tar.gz")  # Raspberry Pi
+        self.assertIsNone(ai_setup.pick_asset({"assets": []}, ai_setup.asset_patterns("Linux", "aarch64")))
+
+    @unittest.skipIf(os.name == "nt", "uses a shell script as the fake server")
+    def test_installs_model_and_server_then_noah_can_start(self):
+        import zipfile
+        from ark import ai_setup, config
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "model.gguf").write_bytes(b"GGUF fake model")
+            import io
+            import tarfile
+            with tarfile.open(d / "llama-b9-bin-test.tar.gz", "w:gz") as tf:  # Linux/Mac builds are .tar.gz
+                data = b"#!/bin/sh\necho version 9\n"
+                info = tarfile.TarInfo("build/bin/llama-server")
+                info.size, info.mode = len(data), 0o755
+                tf.addfile(info, io.BytesIO(data))
+            # like the real API: a list, and the newest release ("v1.1.0") has no builds at all
+            (d / "release.json").write_text(json.dumps([{"tag_name": "v1.1.0", "assets": []}, {"tag_name": "b9", "assets": [
+                {"name": "llama-b9-bin-test.tar.gz", "size": 100,
+                 "browser_download_url": (d / "llama-b9-bin-test.tar.gz").as_uri()}]}]))
+            saved = (config.DATA_DIR, config.LLM_COMMAND, config.AUTO_AI, ai_setup.RELEASES, dict(ai_setup.MODELS),
+                     ai_setup.asset_patterns)
+            try:
+                config.DATA_DIR, config.LLM_COMMAND, config.AUTO_AI = d / "data", "", "on"
+                ai_setup.RELEASES = (d / "release.json").as_uri()
+                ai_setup.MODELS["small"] = ai_setup.MODELS["tiny"] = ("m.gguf", (d / "model.gguf").as_uri())
+                ai_setup.asset_patterns = lambda *a: [r"bin-test\.tar\.gz$"]
+                self.assertEqual(ai_setup.argv(), [])          # nothing installed yet
+                self.assertTrue(ai_setup.ensure(log=lambda *a: None))
+                argv = ai_setup.argv()
+                self.assertTrue(argv[0].endswith("llama-server") and Path(argv[0]).exists())
+                self.assertEqual(argv[argv.index("-m") + 1], str(d / "data" / "ai" / "m.gguf"))
+                self.assertEqual(ai_setup.state()["version"], "b9")
+                self.assertTrue(ai_setup.ensure(log=lambda *a: None))  # second run: nothing to do
+            finally:
+                (config.DATA_DIR, config.LLM_COMMAND, config.AUTO_AI, ai_setup.RELEASES, models,
+                 ai_setup.asset_patterns) = saved
+                ai_setup.MODELS.clear(); ai_setup.MODELS.update(models)
+
+    def test_desktop_update_swaps_in_a_complete_copy(self):
+        from ark import updater
+        with tempfile.TemporaryDirectory() as d:
+            app = Path(d) / "app"
+            calls = []
+
+            def fake_update(root, repo, token="", branch="main"):
+                calls.append(root)
+                (Path(root) / "ark").mkdir(parents=True, exist_ok=True)
+                (Path(root) / "ark" / "server.py").write_text("# new")
+                (Path(root) / ".ark_version").write_text("abc123")
+                return True
+            saved = (updater._api, updater.update_code)
+            try:
+                updater._api = lambda url, token: __import__("io").BytesIO(json.dumps({"sha": "abc123"}).encode())
+                updater.update_code = fake_update
+                self.assertTrue(updater.update_desktop_copy(app, "x/y"))
+                self.assertEqual((app / ".ark_version").read_text(), "abc123")
+                self.assertFalse((Path(d) / "app.next").exists())
+                self.assertFalse(updater.update_desktop_copy(app, "x/y"))  # already current
+                self.assertEqual(len(calls), 1)
+            finally:
+                updater._api, updater.update_code = saved
+
+
 class VaultToolTest(unittest.TestCase):
     """scripts/vault.py verify / protect / repair against a real corrupted file."""
 

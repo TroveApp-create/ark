@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-from . import ai, config, games
+from . import ai, ai_setup, config, games
 from .dictionary import Dictionary
 from .drugs import DrugDB
 from .handbook import Handbook, build_index
@@ -528,7 +528,7 @@ def main():
     Handler.app = App()
     print(f"Ark: {len(Handler.app.handbook.list_guides())} guides, "
           f"{len(Handler.app.library.books)} ZIM books, Noah (AI) "
-          f"{'running' if ai.available() else ('always on' if config.LLM_ALWAYS_ON else 'on demand') if config.LLM_COMMAND else 'off'}")
+          f"{'running' if ai.available() else ('always on' if config.LLM_ALWAYS_ON else 'on demand') if ai_setup.argv() else 'not installed yet (installs itself when online)'}")
     for name, err in Handler.app.library.errors.items():
         print(f"  ! skipped {name}: {err}")
     if Handler.app.updater.state["enabled"]:
@@ -536,6 +536,7 @@ def main():
     else:
         Handler.app.jobs.auto_start()
     srv = ThreadingHTTPServer((a.host, a.port), Handler)
+    config.PORT_IN_USE = a.port
     srv.daemon_threads = True
     url = f"http://{'localhost' if a.host in ('0.0.0.0', '127.0.0.1') else a.host}:{a.port}"
     print(f"Ark is running: open {url}  (close this window or press Ctrl+C to stop)")
