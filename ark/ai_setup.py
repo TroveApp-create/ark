@@ -27,7 +27,11 @@ from . import config
 RELEASES = "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=15"
 SOURCE_ZIP = "https://github.com/ggml-org/llama.cpp/archive/refs/tags/{tag}.zip"
 MODELS = {
-    # Qwen2.5 instruct: small, multilingual, good at answering from sources.
+    # Qwen2.5 instruct: multilingual, good at answering from sources. Largest first.
+    # "large" (3B, Qwen research licence: free for non-commercial use) is used when Noah is quiet;
+    # "small" (1.5B, Apache 2.0) when many people are asking at once — see ai.ModelManager.
+    "large": ("qwen2.5-3b-instruct-q4_k_m.gguf",
+              "https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/resolve/main/qwen2.5-3b-instruct-q4_k_m.gguf"),
     "small": ("qwen2.5-1.5b-instruct-q4_k_m.gguf",
               "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf"),
     "tiny": ("qwen2.5-0.5b-instruct-q4_k_m.gguf",
@@ -52,12 +56,26 @@ def save_state(st):
     (ai_dir() / "setup.json").write_text(json.dumps(st, indent=1))
 
 
-def argv():
-    """The llama-server command as a list: ARK_LLM_COMMAND if set, else the auto-installed one ([] if none)."""
+def model_keys():
+    """Installed models, largest first (e.g. ["large", "small"]); [] if none or ARK_LLM_COMMAND is used."""
+    if config.LLM_COMMAND:
+        return []
+    models = state().get("models") or {}
+    return [k for k in MODELS if k in models and Path(models[k]).exists()]
+
+
+def argv(key=None):
+    """The llama-server command as a list: ARK_LLM_COMMAND if set, else the auto-installed one ([] if none).
+    key picks one of the installed models ("large", "small"...); default: the largest."""
     if config.LLM_COMMAND:
         return shlex.split(config.LLM_COMMAND, posix=os.name != "nt")
     st = state()
-    server, model = st.get("server"), st.get("model")
+    models = st.get("models") or {}
+    server = st.get("server")
+    model = models.get(key) if key else None
+    if not model:
+        keys = model_keys()
+        model = models[keys[0]] if keys else st.get("model")
     if not server or not model or not Path(server).exists() or not Path(model).exists():
         return []
     port = (config.LLM_URL.rsplit(":", 1)[-1].split("/")[0]) or "8081"
@@ -82,11 +100,20 @@ def ram_gb():
         return 4.0
 
 
-def pick_model():
+def plan_models():
+    """Which models to install, largest first. With enough memory both a large and a small one, so
+    Noah can use the large one when it's quiet and the small, faster one when many people ask at once."""
     choice = config.AI_MODEL
     if choice in MODELS:
-        return choice
-    return "small" if ram_gb() >= 3.0 else "tiny"
+        return [choice]
+    ram = ram_gb()
+    if ram >= 7.0:
+        return ["large", "small"]
+    return ["small"] if ram >= 3.0 else ["tiny"]
+
+
+def pick_model():
+    return plan_models()[0]
 
 
 def asset_patterns(system=None, machine=None):
@@ -211,14 +238,22 @@ def ensure(log=print):
     if config.AUTO_AI == "off" or config.LLM_COMMAND:
         return bool(config.LLM_COMMAND)
     st = state()
-    # 1. the model
-    key = pick_model()
-    fname, url = MODELS[key]
-    model = ai_dir() / fname
-    if not model.exists():
-        log(f"Noah: downloading the {key} AI model ({fname})")
-        fetch(url, model, log)
-    st["model"] = str(model)
+    # 1. the models (smallest first, so Noah can start answering sooner)
+    plan = plan_models()
+    models = {}
+    for key in reversed(plan):
+        fname, url = MODELS[key]
+        model = ai_dir() / fname
+        if not model.exists():
+            log(f"Noah: downloading the {key} AI model ({fname})")
+            fetch(url, model, log)
+        models[key] = str(model)
+        st["models"] = dict(models)
+        save_state(st)
+    st["model"] = models[plan[0]]
+    for key, (fname, _) in MODELS.items():  # free the space of models no longer used here
+        if key not in plan and (ai_dir() / fname).exists():
+            (ai_dir() / fname).unlink()
     # 2. the server program (re-checked once a week for newer llama.cpp releases)
     server_ok = st.get("server") and Path(st["server"]).exists() and works(st["server"])
     if not server_ok or time.time() - st.get("checked", 0) > 7 * 86400:

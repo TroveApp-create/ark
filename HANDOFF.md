@@ -34,6 +34,9 @@ the owner intends to make it public in GitHub Settings — this session could no
   disk (no partitions, no signature), mounts at /mnt/ark-drive and links /opt/ark/data → ark-data there,
   moving earlier downloads over. `ARK_AUTO_LIBRARY=auto` (new default for the Pi) = full on 450 GB+,
   standard on 200 GB+, else essential (`updater.library_profile`). The owner will use a 1 TB drive.
+- **Noah's models by demand:** with 8 GB+ RAM `ai_setup.plan_models()` installs large (Qwen2.5 3B) +
+  small (1.5B); `ai.ModelManager.wanted()` picks small when busy (`LLM_BUSY_ACTIVE`=2 at once or
+  `LLM_BUSY_PER_5MIN`=6) and large after `LLM_CALM_MIN`=10 quiet minutes; switches only between answers.
 - **Ask Noah (chat):** `/noah` page (web/app.js `showNoah`), `POST /api/chat` (ark/server.py `chat()`):
   each message is searched in the library (short follow-ups are searched together with the previous
   question), history is trimmed to `ARK_LLM_CHAT_HISTORY_CHARS`, and `ai.CHAT_SYSTEM_PROMPT` lets Noah
@@ -66,7 +69,7 @@ the owner intends to make it public in GitHub Settings — this session could no
   PyInstaller (`desktop/`), built by `.github/workflows/build-desktop.yml`, which also saves each app
   to a `download-<platform>` branch. Native Apple Silicon Mac build keeps getting cancelled for lack
   of GitHub macOS arm64 capacity; the Intel .dmg works on all Macs via Rosetta.
-- Tests: `python3 -m unittest tests.test_ark` (39 tests, all passing).
+- Tests: `python3 -m unittest tests.test_ark` (42 tests, all passing).
 
 ## Conventions
 - One guide at a time: diagrams (draw with `tools/diagrams/svg.py`, render-check them), very

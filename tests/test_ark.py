@@ -459,7 +459,7 @@ class AlwaysOnAITest(unittest.TestCase):
             self.assertTrue(ai.available(), "keeper should restart the model")
         finally:
             ai.ModelManager._keeper = orig_keeper
-            mm.stop()
+            mm.close()
             config.LLM_URL, config.LLM_COMMAND, config.LLM_ALWAYS_ON = saved
 
 
@@ -504,13 +504,14 @@ class NoahAutoSetupTest(unittest.TestCase):
             try:
                 config.DATA_DIR, config.LLM_COMMAND, config.AUTO_AI = d / "data", "", "on"
                 ai_setup.RELEASES = (d / "release.json").as_uri()
-                ai_setup.MODELS["small"] = ai_setup.MODELS["tiny"] = ("m.gguf", (d / "model.gguf").as_uri())
+                for key in ai_setup.MODELS:  # never download real models in tests
+                    ai_setup.MODELS[key] = (f"{key}.gguf", (d / "model.gguf").as_uri())
                 ai_setup.asset_patterns = lambda *a: [r"bin-test\.tar\.gz$"]
                 self.assertEqual(ai_setup.argv(), [])          # nothing installed yet
                 self.assertTrue(ai_setup.ensure(log=lambda *a: None))
                 argv = ai_setup.argv()
                 self.assertTrue(argv[0].endswith("llama-server") and Path(argv[0]).exists())
-                self.assertEqual(argv[argv.index("-m") + 1], str(d / "data" / "ai" / "m.gguf"))
+                self.assertEqual(argv[argv.index("-m") + 1], str(d / "data" / "ai" / f"{ai_setup.plan_models()[0]}.gguf"))
                 self.assertEqual(ai_setup.state()["version"], "b9")
                 self.assertTrue(ai_setup.ensure(log=lambda *a: None))  # second run: nothing to do
             finally:
@@ -600,6 +601,68 @@ class DataDriveTest(unittest.TestCase):
                 self.assertIn("/dev/sdb1" if case == "partitioned" else "/dev/sdb", out)
                 self.assertTrue(data.is_symlink())
                 self.assertTrue((d / "mnt" / "ark-data" / "zim" / "book.zim").exists())  # earlier downloads moved over
+
+
+class DownloadSizeTest(unittest.TestCase):
+    def test_catalog_sizes_rounded_to_kib_are_accepted(self):
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import download_content as d
+        self.assertTrue(d.size_ok(27945133, 27945984))      # Kiwix catalog rounds up to whole KiB
+        self.assertTrue(d.size_ok(1000, 1000))
+        self.assertFalse(d.size_ok(27000000, 27945984))     # truly incomplete
+        self.assertFalse(d.size_ok(999, 1000))              # exact sizes from the server must match
+        self.assertTrue(d.size_ok(5, 0))                    # unknown size
+
+
+class NoahModelByDemandTest(unittest.TestCase):
+    """With two models installed, Noah uses the large one when quiet and the small one when busy."""
+
+    def test_switches_to_small_when_busy_and_back_when_quiet(self):
+        from ark import ai, ai_setup, config
+        port = free_port()
+        saved = (config.LLM_URL, config.LLM_ALWAYS_ON, config.LLM_CALM_MIN, ai_setup.model_keys, ai_setup.argv)
+        config.LLM_URL, config.LLM_ALWAYS_ON = f"http://127.0.0.1:{port}", False
+        launched = []
+
+        def fake_argv(key=None):
+            launched.append(key)
+            return [sys.executable, str(ROOT / "tests" / "mock_llm.py"), str(port)]
+        ai_setup.model_keys, ai_setup.argv = (lambda: ["large", "small"]), fake_argv
+        mm = ai.ModelManager()
+        try:
+            self.assertEqual(mm.wanted(), "large")                      # quiet
+            self.assertTrue(mm.ensure_running())
+            self.assertEqual(mm.loaded, "large")
+            mm.starts = [time.monotonic()] * config.LLM_BUSY_PER_5MIN    # a burst of questions
+            self.assertEqual(mm.wanted(), "small")
+            self.assertTrue(mm.ensure_running(idle_others=False))        # someone mid-answer: don't switch yet
+            self.assertEqual(mm.loaded, "large")
+            self.assertTrue(mm.ensure_running())                          # between answers: switch
+            self.assertEqual(mm.loaded, "small")
+            mm.starts, mm.busy_until = [], time.monotonic() - 1          # calm period over
+            self.assertEqual(mm.wanted(), "large")
+            self.assertTrue(mm.ensure_running())
+            self.assertEqual(mm.loaded, "large")
+            self.assertEqual(launched, ["large", "small", "large"])
+            msgs = [{"role": "system", "content": "test"}, {"role": "user", "content": "Sources: none"}]
+            answer = "".join(c for k, c in mm.run(msgs) if k == "token")
+            self.assertTrue(answer)
+        finally:
+            mm.close()
+            config.LLM_URL, config.LLM_ALWAYS_ON, config.LLM_CALM_MIN, ai_setup.model_keys, ai_setup.argv = saved
+
+    def test_plans_two_models_only_with_enough_memory(self):
+        from ark import ai_setup, config
+        saved = (ai_setup.ram_gb, config.AI_MODEL)
+        try:
+            config.AI_MODEL = "auto"
+            for ram, plan in ((8.4, ["large", "small"]), (16, ["large", "small"]), (4, ["small"]), (2, ["tiny"])):
+                ai_setup.ram_gb = lambda r=ram: r
+                self.assertEqual(ai_setup.plan_models(), plan)
+            config.AI_MODEL = "small"
+            self.assertEqual(ai_setup.plan_models(), ["small"])
+        finally:
+            ai_setup.ram_gb, config.AI_MODEL = saved
 
 
 class VaultToolTest(unittest.TestCase):

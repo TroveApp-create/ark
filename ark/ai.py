@@ -97,9 +97,13 @@ class ModelManager:
 
     def __init__(self):
         self.proc = None
+        self.loaded = None        # which installed model the running server has ("large", "small"...)
         self.last_used = 0.0
         self.lock = threading.Lock()
         self.active = 0
+        self.starts = []          # when recent questions arrived (for picking the model by demand)
+        self.busy_until = 0.0
+        self.alive = True
         # the AI may be installed later by the updater, so these threads always run
         if config.LLM_ALWAYS_ON:
             threading.Thread(target=self._keeper, daemon=True, name="llm-keeper").start()
@@ -110,16 +114,42 @@ class ModelManager:
     def enabled(self):
         return bool(ai_setup.argv()) or available()
 
-    def ensure_running(self):
-        if available():
-            return True
-        argv = ai_setup.argv()
+    def wanted(self):
+        """Pick the model by demand: the largest when Noah is quiet, the smallest (fastest) when many
+        people are asking. Busy = ARK_LLM_BUSY_ACTIVE questions at once or ARK_LLM_BUSY_PER_5MIN in
+        5 minutes; it goes back to the large model after ARK_LLM_CALM_MIN quiet minutes."""
+        keys = ai_setup.model_keys()
+        if len(keys) < 2:
+            return keys[0] if keys else None
+        now = time.monotonic()
+        self.starts = [t for t in self.starts if now - t < 300]
+        if self.active >= config.LLM_BUSY_ACTIVE or len(self.starts) >= config.LLM_BUSY_PER_5MIN:
+            self.busy_until = now + config.LLM_CALM_MIN * 60
+        return keys[-1] if now < self.busy_until else keys[0]
+
+    def ensure_running(self, idle_others=True):
+        """Start the server (or switch it to the wanted model when nobody else is mid-answer)."""
+        want = self.wanted()
+        if available() and (want is None or want == self.loaded or self.proc is None):
+            return True  # right model running (or a server Ark didn't start itself)
+        if available() and not idle_others:
+            return True  # someone is mid-answer: keep the current model for now
+        argv = ai_setup.argv(want)
         if not argv:
-            return False
+            return available()
         with self.lock:
+            if self.proc is not None and self.proc.poll() is None and want != self.loaded:
+                self.proc.terminate()  # switch models
+                try:
+                    self.proc.wait(10)
+                except subprocess.TimeoutExpired:
+                    self.proc.kill()
+                self.proc = None
+                time.sleep(0.5)
             if self.proc is None or self.proc.poll() is not None:
                 self.proc = subprocess.Popen(argv,
                                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                self.loaded = want
         deadline = time.monotonic() + config.LLM_START_TIMEOUT_S
         while time.monotonic() < deadline:
             if available():
@@ -138,17 +168,23 @@ class ModelManager:
                 except subprocess.TimeoutExpired:
                     self.proc.kill()
             self.proc = None
+            self.loaded = None
 
-    def _keeper(self, interval=30):
-        while True:
+    def close(self):
+        """Stop the server and the background thread for good."""
+        self.alive = False
+        self.stop()
+
+    def _keeper(self, interval=15):
+        while self.alive:
             try:
-                self.ensure_running()
+                self.ensure_running(idle_others=self.active == 0)
             except OSError:
                 pass  # e.g. llama-server missing; try again next round
             time.sleep(interval)
 
     def _reaper(self):
-        while True:
+        while self.alive:
             time.sleep(30)
             idle = time.monotonic() - self.last_used
             if self.proc and self.active == 0 and idle > config.LLM_IDLE_STOP_S:
@@ -161,10 +197,12 @@ class ModelManager:
     def run(self, messages, max_tokens=None):
         """Stream any chat: ("status", msg) while loading, then ("token", text) chunks."""
         self.active += 1
+        self.starts.append(time.monotonic())
         try:
-            if not available():
+            switching = available() and self.active == 1 and self.wanted() not in (None, self.loaded) and self.proc is not None
+            if not available() or switching:
                 yield ("status", "Waking Noah up (takes a few seconds)…")
-                if not self.ensure_running():
+                if not self.ensure_running(idle_others=self.active == 1):
                     raise RuntimeError("AI model could not start")
             for chunk in stream_messages(messages, max_tokens):
                 self.last_used = time.monotonic()
