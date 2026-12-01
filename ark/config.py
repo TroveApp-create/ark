@@ -47,8 +47,14 @@ LLM_ALWAYS_ON = _env("LLM_ALWAYS_ON", "on").lower() not in ("off", "0", "no", "f
 LLM_COMMAND = _env("LLM_COMMAND", "")
 # Install Noah automatically when online (llama.cpp + a small model in data/ai/): "on" or "off".
 AUTO_AI = _env("AUTO_AI", "on")
-# Which model: "auto" (small if the computer has 3 GB+ of RAM, else tiny), "small" or "tiny".
+# Which model: "auto" (8 GB+ RAM: a large and a small model, picked by demand; 3 GB+: small; else tiny),
+# or one fixed model: "large", "small" or "tiny".
 AI_MODEL = _env("AI_MODEL", "auto")
+# Demand switching (with two models): busy = this many questions at once, or this many in 5 minutes →
+# the small, faster model; back to the large one after this many quiet minutes.
+LLM_BUSY_ACTIVE = int(_env("LLM_BUSY_ACTIVE", "2"))
+LLM_BUSY_PER_5MIN = int(_env("LLM_BUSY_PER_5MIN", "6"))
+LLM_CALM_MIN = float(_env("LLM_CALM_MIN", "10"))
 LLM_START_TIMEOUT_S = int(_env("LLM_START_TIMEOUT_S", "60"))
 
 # Fetch the Software Vault's small essential apps automatically when online:

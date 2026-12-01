@@ -144,11 +144,21 @@ refresh it). Without it, everything except the Wikipedia library still works.
 **Noah, the AI helper, installs itself** — on the Pi, laptops and the desktop apps.
 The first time Ark is online it downloads a llama.cpp server built for your system
 (or builds it from source on a Pi without a ready-made one; Ark OS installs the
-compiler tools for that by itself) and a small model (~1 GB; a smaller one on
-computers with under 3 GB of RAM) into `data/ai/`, then keeps it updated. Noah
-starts with Ark and stays loaded; `ARK_LLM_ALWAYS_ON=off` loads it only when asked,
-`ARK_AUTO_AI=off` skips the install, `ARK_AI_MODEL=small|tiny` picks the model,
-and `ARK_LLM_COMMAND` uses your own llama-server instead.
+compiler tools for that by itself) and the AI models into `data/ai/`, then keeps
+them updated:
+
+- **8 GB+ of memory** (e.g. a Pi 5 8 GB): two models — **Qwen2.5 3B** (2.1 GB,
+  smarter) and **Qwen2.5 1.5B** (1.1 GB, about twice as fast). Noah switches by
+  demand: the 3B model when it's quiet, the 1.5B model as soon as Ark gets busy
+  (2+ people asking at once, or 6+ questions in 5 minutes), and back to the 3B
+  after 10 quiet minutes. It only switches between answers.
+- **3–8 GB:** the 1.5B model. **Under 3 GB:** Qwen2.5 0.5B.
+
+Noah starts with Ark and stays loaded; `ARK_LLM_ALWAYS_ON=off` loads it only when
+asked, `ARK_AUTO_AI=off` skips the install, `ARK_AI_MODEL=large|small|tiny` fixes
+one model, `ARK_LLM_BUSY_ACTIVE`, `ARK_LLM_BUSY_PER_5MIN` and `ARK_LLM_CALM_MIN`
+tune the switching, and `ARK_LLM_COMMAND` uses your own llama-server instead.
+(The 3B model's licence allows free non-commercial use; the 1.5B is Apache 2.0.)
 
 ## Ark OS (test build 000.001.002)
 
