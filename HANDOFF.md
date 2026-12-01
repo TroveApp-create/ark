@@ -11,7 +11,7 @@ the owner intends to make it public in GitHub Settings — this session could no
 
 ## Built so far
 - **Search & AI:** SQLite FTS5 index of guides (splits at ## and ### headings, reranks by heading
-  match), Kiwix ZIM library search (Wikipedia etc.), optional local llama.cpp AI started on demand.
+  match), Kiwix ZIM library search (Wikipedia etc.), local llama.cpp AI named **Noah**, always on by default (`ARK_LLM_ALWAYS_ON=off` for on-demand).
 - **Guides with SVG diagrams** (diagram sources in `tools/diagrams/*.py`, output in `content/img/`):
   survival (fire, shelter, water, food, knots, navigation, cooking, edible berries, growing food),
   medical (first aid, illness & sanitation, common illnesses, wounds & injuries, medicines),

@@ -29,7 +29,8 @@ a school curriculum for kids. No internet, no app to install, no accounts.
   (DIY, electronics, outdoors, gardening, cooking), Simple English Wikipedia,
   Wikibooks, PhET science simulations, Project Gutenberg, and more.
 - **Search everything at once** in well under 2 seconds, with an optional
-  **AI helper** that writes an answer from what was found and cites the sources.
+  **AI helper, Noah**, that writes an answer from what was found and cites the sources.
+  Noah is a small AI model that runs on the device itself, always on.
 
 ## Automatic updates
 
@@ -124,11 +125,13 @@ refresh it). Without it, everything except the Wikipedia library still works.
 `set ARK_HOST=0.0.0.0`) and other devices on the same network can open
 `http://<laptop's IP>:8000`.
 
-**AI helper on a laptop (optional):** download a `llama-server` build for your
+**AI helper (Noah) on a laptop (optional):** download a `llama-server` build for your
 system from the llama.cpp releases page and a model with
 `download_content.py --model small`, then set
 `ARK_LLM_COMMAND="path/to/llama-server -m data/models/model.gguf --port 8081"`
-before starting.
+before starting. Noah starts with Ark and stays loaded (restarting itself if it
+ever crashes); set `ARK_LLM_ALWAYS_ON=off` to load it only when asked and unload
+it after 10 idle minutes, which saves 1–2 GB of RAM and battery.
 
 ## Ark OS (test build 000.001.002)
 

@@ -290,7 +290,7 @@ class Handler(BaseHTTPRequestHandler):
                 event(kind, chunk)
             event("done", "")
         except (OSError, RuntimeError):
-            event("error", "The AI helper is off. The search results above still work.")
+            event("error", "Noah (the AI helper) is off. The search results above still work.")
 
     def zim(self, rest):
         name, _, inner = rest.partition("/")
@@ -393,8 +393,8 @@ def main():
         print("Indexed %d guides, %d sections" % build_index())
     Handler.app = App()
     print(f"Ark: {len(Handler.app.handbook.list_guides())} guides, "
-          f"{len(Handler.app.library.books)} ZIM books, AI "
-          f"{'running' if ai.available() else 'on demand' if config.LLM_COMMAND else 'off'}")
+          f"{len(Handler.app.library.books)} ZIM books, Noah (AI) "
+          f"{'running' if ai.available() else ('always on' if config.LLM_ALWAYS_ON else 'on demand') if config.LLM_COMMAND else 'off'}")
     for name, err in Handler.app.library.errors.items():
         print(f"  ! skipped {name}: {err}")
     if Handler.app.updater.state["enabled"]:

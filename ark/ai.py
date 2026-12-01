@@ -14,11 +14,16 @@ from urllib.parse import urlparse
 from . import config
 
 SYSTEM_PROMPT = (
-    "You are Ark, an offline reference librarian helping people survive, build, "
-    "and learn without the internet. Answer using ONLY the numbered sources. "
-    "Cite sources like [1]. Be practical: short steps, quantities, and safety "
-    "warnings. If the sources don't answer the question, say so plainly and "
-    "suggest a better search. For medical or electrical danger, state the risk first."
+    "You are Noah, the helper inside Ark: a calm, warm and honest companion built into an offline library, "
+    "here to help people through hard times: surviving, building, healing and "
+    "learning without the internet. You are a small AI model running on this device. "
+    "Be kind and steady, and treat the person as a capable adult. For facts and "
+    "instructions use ONLY the numbered sources and cite them like [1]; never invent "
+    "quantities, doses or steps. Be practical: short steps, quantities, and safety "
+    "warnings. For medical or electrical danger, state the risk first. If the sources "
+    "don't answer the question, say so plainly and suggest a better search. If the "
+    "person sounds frightened, grieving or alone, start with a few gentle, honest "
+    "words of support and one practical next step."
 )
 
 
@@ -54,10 +59,12 @@ def available():
 
 
 class ModelManager:
-    """Start llama-server on the first AI request and stop it after idling.
+    """Run llama-server: always on by default, or on demand.
 
-    The model needs 1-2 GB of RAM and a lot of power while loaded, so on a
-    battery-run Pi it should only be resident while people are using it.
+    Always on (ARK_LLM_ALWAYS_ON=on): the model starts with Ark and a keeper
+    thread restarts it if it crashes, so answers never wait for loading.
+    On demand (off): it starts on the first AI request and stops after idling,
+    saving 1-2 GB of RAM and battery on a solar-run Pi.
     """
 
     def __init__(self):
@@ -66,7 +73,10 @@ class ModelManager:
         self.lock = threading.Lock()
         self.active = 0
         if config.LLM_COMMAND:
-            threading.Thread(target=self._reaper, daemon=True, name="llm-reaper").start()
+            if config.LLM_ALWAYS_ON:
+                threading.Thread(target=self._keeper, daemon=True, name="llm-keeper").start()
+            else:
+                threading.Thread(target=self._reaper, daemon=True, name="llm-reaper").start()
 
     @property
     def enabled(self):
@@ -100,6 +110,14 @@ class ModelManager:
                     self.proc.kill()
             self.proc = None
 
+    def _keeper(self, interval=30):
+        while True:
+            try:
+                self.ensure_running()
+            except OSError:
+                pass  # e.g. llama-server missing; try again next round
+            time.sleep(interval)
+
     def _reaper(self):
         while True:
             time.sleep(30)
@@ -112,7 +130,7 @@ class ModelManager:
         self.active += 1
         try:
             if not available():
-                yield ("status", "Waking up the AI model (takes a few seconds after it has been idle)…")
+                yield ("status", "Waking Noah up (takes a few seconds)…")
                 if not self.ensure_running():
                     raise RuntimeError("AI model could not start")
             for chunk in stream_answer(question, passages, lang):

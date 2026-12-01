@@ -105,7 +105,7 @@ class ArkTest(unittest.TestCase):
         env = dict(os.environ, ARK_DATA_DIR=str(data), ARK_PORT=str(cls.port), ARK_HOST="127.0.0.1",
                    ARK_LLM_URL=f"http://127.0.0.1:{llm_port}",
                    ARK_LLM_COMMAND=f"{sys.executable} {ROOT}/tests/mock_llm.py {llm_port}",
-                   ARK_LLM_IDLE_STOP_S="1", ARK_IDLE_CLOSE_S="1", ARK_AUTO_VAULT="off", ARK_AUTO_UPDATE="off")
+                   ARK_LLM_IDLE_STOP_S="1", ARK_LLM_ALWAYS_ON="off", ARK_IDLE_CLOSE_S="1", ARK_AUTO_VAULT="off", ARK_AUTO_UPDATE="off")
         cls.srv = subprocess.Popen([sys.executable, "-m", "ark"], cwd=ROOT, env=env,
                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         for _ in range(100):
@@ -334,6 +334,37 @@ class ArkTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AlwaysOnAITest(unittest.TestCase):
+    """With ARK_LLM_ALWAYS_ON the model starts by itself and comes back after a crash."""
+
+    def test_model_starts_at_boot_and_restarts_after_crash(self):
+        from ark import ai, config
+        port = free_port()
+        saved = (config.LLM_URL, config.LLM_COMMAND, config.LLM_ALWAYS_ON)
+        config.LLM_URL = f"http://127.0.0.1:{port}"
+        config.LLM_COMMAND = f"{sys.executable} {ROOT}/tests/mock_llm.py {port}"
+        config.LLM_ALWAYS_ON = True
+        orig_keeper = ai.ModelManager._keeper
+        ai.ModelManager._keeper = lambda self: orig_keeper(self, interval=0.5)
+        try:
+            mm = ai.ModelManager()
+            deadline = time.monotonic() + 30
+            while time.monotonic() < deadline and not ai.available():
+                time.sleep(0.25)
+            self.assertTrue(ai.available(), "model should start without any request")
+            mm.proc.kill()
+            mm.proc.wait()
+            time.sleep(0.5)
+            deadline = time.monotonic() + 30
+            while time.monotonic() < deadline and not ai.available():
+                time.sleep(0.25)
+            self.assertTrue(ai.available(), "keeper should restart the model")
+        finally:
+            ai.ModelManager._keeper = orig_keeper
+            mm.stop()
+            config.LLM_URL, config.LLM_COMMAND, config.LLM_ALWAYS_ON = saved
 
 
 class VaultToolTest(unittest.TestCase):

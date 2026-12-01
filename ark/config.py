@@ -36,7 +36,10 @@ LLM_PASSAGE_CHARS = int(_env("LLM_PASSAGE_CHARS", "700"))
 # save RAM and battery. Data on disk is always compressed either way.
 IDLE_CLOSE_S = int(_env("IDLE_CLOSE_S", "600"))
 LLM_IDLE_STOP_S = int(_env("LLM_IDLE_STOP_S", "600"))
-# Command to launch llama-server on demand. Empty = assume it is managed elsewhere.
+# Keep the AI model loaded at all times ("on", default): it starts with Ark and
+# is restarted if it ever stops. "off" = start on demand and stop after idling.
+LLM_ALWAYS_ON = _env("LLM_ALWAYS_ON", "on").lower() not in ("off", "0", "no", "false")
+# Command to launch llama-server. Empty = assume it is managed elsewhere.
 LLM_COMMAND = _env("LLM_COMMAND", "")
 LLM_START_TIMEOUT_S = int(_env("LLM_START_TIMEOUT_S", "60"))
 

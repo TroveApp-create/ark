@@ -109,7 +109,7 @@
     view.innerHTML = '<p class="meta">' + T("Searching…") + '</p>';
     getJSON("/api/search?q=" + encodeURIComponent(q) + "&" + L()).then(function (res) {
       var html = "";
-      if (STATUS.ai) html += '<div id="ai"><button id="ask-btn">✨ ' + T("Write me an answer from these sources") + '</button></div>';
+      if (STATUS.ai) html += '<div id="ai"><button id="ask-btn">✨ ' + T("Ask Noah to answer from these sources") + '</button></div>';
       var groups = {};
       res.handbook.forEach(function (r) { (groups[r.source_title] = groups[r.source_title] || []).push(r); });
       res.library.forEach(function (r) { (groups[r.source_title] = groups[r.source_title] || []).push(r); });
@@ -124,13 +124,13 @@
   }
   function ask(q) {
     var box = document.getElementById("ai");
-    box.innerHTML = '<div class="answer"><div class="label">' + T("AI answer (check the sources below; the AI can make mistakes)") + '</div><span id="ans">Thinking…</span></div>';
+    box.innerHTML = '<div class="answer"><div class="label">' + T("Noah's answer (check the sources below; Noah can make mistakes)") + '</div><span id="ans">Thinking…</span></div>';
     var ans = document.getElementById("ans"), first = true;
     var es = new EventSource("/api/ask?q=" + encodeURIComponent(q) + "&" + L());
     es.addEventListener("status", function (e) { ans.textContent = JSON.parse(e.data); });
     es.addEventListener("token", function (e) { if (first) { ans.textContent = ""; first = false; } ans.textContent += JSON.parse(e.data); });
     es.addEventListener("done", function () { es.close(); });
-    es.addEventListener("error", function (e) { es.close(); if (e.data) ans.textContent = JSON.parse(e.data); else if (first) ans.textContent = "The AI helper is not responding."; });
+    es.addEventListener("error", function (e) { es.close(); if (e.data) ans.textContent = JSON.parse(e.data); else if (first) ans.textContent = "Noah is not responding."; });
   }
 
   // ---------- Handbook ----------
