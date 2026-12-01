@@ -602,6 +602,17 @@ class DataDriveTest(unittest.TestCase):
                 self.assertTrue((d / "mnt" / "ark-data" / "zim" / "book.zim").exists())  # earlier downloads moved over
 
 
+class DownloadSizeTest(unittest.TestCase):
+    def test_catalog_sizes_rounded_to_kib_are_accepted(self):
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import download_content as d
+        self.assertTrue(d.size_ok(27945133, 27945984))      # Kiwix catalog rounds up to whole KiB
+        self.assertTrue(d.size_ok(1000, 1000))
+        self.assertFalse(d.size_ok(27000000, 27945984))     # truly incomplete
+        self.assertFalse(d.size_ok(999, 1000))              # exact sizes from the server must match
+        self.assertTrue(d.size_ok(5, 0))                    # unknown size
+
+
 class VaultToolTest(unittest.TestCase):
     """scripts/vault.py verify / protect / repair against a real corrupted file."""
 

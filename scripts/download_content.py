@@ -120,8 +120,27 @@ def resolve(name):
     return best
 
 
+def exact_size(url, catalog_size=0):
+    """The file's real size. The Kiwix catalog rounds sizes up to whole KiB, so ask the server first."""
+    try:
+        req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "Ark-offline-library"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            n = int(r.headers.get("Content-Length") or 0)
+            if n:
+                return n
+    except (OSError, ValueError):
+        pass
+    return catalog_size
+
+
+def size_ok(actual, expected):
+    """Exact match, or within the catalog's KiB rounding when the server didn't give an exact size."""
+    return not expected or actual == expected or (expected % 1024 == 0 and 0 <= expected - actual < 1024)
+
+
 def download(url, dest: Path, size=0):
-    if dest.exists() and size and dest.stat().st_size == size:
+    size = exact_size(url, size)
+    if dest.exists() and size and size_ok(dest.stat().st_size, size):
         print(f"  already complete: {dest.name}")
         return
     part = dest.with_name(dest.name + ".part")
@@ -140,7 +159,7 @@ def download(url, dest: Path, size=0):
                 have += len(chunk)
                 print(f"\r  {have / 1e9:.2f} / {total / 1e9:.2f} GB", end="", flush=True)
         print()
-    if size and part.stat().st_size != size:
+    if not size_ok(part.stat().st_size, size):
         sys.exit(f"  size mismatch for {dest.name}; run again to resume")
     part.replace(dest)
 
@@ -190,7 +209,7 @@ def sync(profile=None, extra=(), model=None, dry_run=False, reserve_gb=5, librar
             print(f"  {b['title']:45s} NOT FOUND in catalog (tried {', '.join(b['names'])})")
             continue
         dest = ZIM_DIR / found[0].rsplit("/", 1)[-1]
-        have = dest.exists() and (not found[1] or dest.stat().st_size == found[1])
+        have = dest.exists() and size_ok(dest.stat().st_size, found[1])
         print(f"  {b['title']:45s} {found[1] / 1e9:7.2f} GB  {dest.name}{'  (up to date)' if have else ''}")
         if not have:
             plan.append((b, name, found[0], found[1], dest))
