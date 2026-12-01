@@ -67,6 +67,8 @@ For battery types, wiring battery banks in series and parallel, building a 12 V 
 - **Small wind and micro-hydro:** hydro gives power day and night if you have a stream with a drop; even a small flow and a few meters of drop can run lights.
 - **Bicycle generator:** a fit person produces about 50–100 W — enough to charge phones and batteries, not to run a house.
 
+For building wind turbines, micro-hydro, pedal generators and using engine generators safely, see *Power Generation*.
+
 ## Saving power
 
 LED bulbs (5–10 W instead of 60), unplug "phantom" loads, use the sun for cooking (solar cooker) and hot water (black hose or tank in the sun), and run heavy loads at midday when the panels produce the most.

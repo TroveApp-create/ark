@@ -155,7 +155,7 @@ A good charger or solar charge controller charges in stages:
 
 - **Car or truck:** a **DC-DC charger** or a battery isolator from the starter battery while the engine runs; or jumper cables for a short top-up (engine running, at fast idle).
 - **Generator:** a mains battery charger, or the generator's 12 V output (often weak and unregulated — watch the voltage).
-- **Bicycle, wind or water power:** a DC motor or alternator through a charge controller (see the *Power generation* guide when it's added).
+- **Bicycle, wind or water power:** a DC motor or alternator through a charge controller (see *Power Generation*).
 - **Hand-crank and small USB solar** panels for phones and power banks.
 
 ## Checking state of charge (how full is it?)
