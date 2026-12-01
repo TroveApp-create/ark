@@ -104,3 +104,4 @@ body.os header { top:38px; }
 .g-keys { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin:10px 0; }
 .g-keys button { min-width:48px; font-size:20px; }
 .g-row { display:flex; gap:10px; align-items:center; justify-content:center; flex-wrap:wrap; margin:8px 0; }
+@media (pointer:coarse) { .g-root { --g-vh: 56vh; scroll-margin-top: 120px; } }

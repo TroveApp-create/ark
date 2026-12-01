@@ -98,7 +98,7 @@
         var dpr = window.devicePixelRatio || 1;
         c.width = w * dpr; c.height = h * dpr;
         c.style.aspectRatio = w + " / " + h;
-        c.style.width = "min(100%, calc(76vh * " + (w / h).toFixed(4) + "))";
+        c.style.width = "min(100%, calc(var(--g-vh, 76vh) * " + (w / h).toFixed(4) + "))";
         stage.appendChild(c);
         var ctx = c.getContext("2d");
         ctx.scale(dpr, dpr);
@@ -390,6 +390,7 @@
     load(id).then(function (g) {
       current = id;
       g.start(makeApi(meta, root));
+      if (window.matchMedia && matchMedia("(pointer:coarse)").matches) root.scrollIntoView({ block: "start" });
     }).catch(function (e) { root.innerHTML = "<p>" + esc(e.message) + "</p>"; });
   }
   function hub(container) {
