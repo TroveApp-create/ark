@@ -63,4 +63,5 @@ the owner intends to make it public in GitHub Settings — this session could no
     arcade delivery driving, snake, merge, mines, sudoku, solitaire, checkers, chess, etc.) plus
     competitive multiplayer over the local network and shared leaderboards — no clones of named games
 13. Smart multilingual dictionary (Wiktionary/kaikki data, translations to the 10 languages)
-14. Retry the native Apple Silicon Mac build
+
+Dropped: the native Apple Silicon Mac build — the owner is happy with Windows and the Raspberry Pi.
