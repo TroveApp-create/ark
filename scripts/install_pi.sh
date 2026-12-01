@@ -44,8 +44,10 @@ fi
 echo "==> Installing service"
 sed -e "s#@LLM_COMMAND@#${LLM_CMD}#" "$SRC/systemd/ark.service" > /etc/systemd/system/ark.service
 chown -R ark:ark "$DEST"
-cp "$SRC/systemd/ark-verify.service" "$SRC/systemd/ark-verify.timer" /etc/systemd/system/
+cp "$SRC/systemd/ark-verify.service" "$SRC/systemd/ark-verify.timer" "$SRC/systemd/ark-storage.service" /etc/systemd/system/
 systemctl daemon-reload
+systemctl enable ark-storage.service
+systemctl start ark-storage.service || true   # uses a plugged-in data drive
 systemctl enable --now ark
 systemctl enable --now ark-verify.timer
 

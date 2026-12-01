@@ -1,4 +1,4 @@
-# Finding and Purifying Water
+# Finding and Purifying Water: Making Water Safe to Drink
 
 A person needs about **3–4 liters (1 gallon) per day** to drink in mild weather, more in heat or hard work, plus water for cooking and washing. Most people can survive only about **3 days** without water. Untreated water from almost any source can carry germs that cause diarrhea, which then dehydrates you faster.
 
@@ -17,7 +17,7 @@ A person needs about **3–4 liters (1 gallon) per day** to drink in mild weathe
 
 Let muddy water settle, then pour off the top. Strain through a clean cloth, coffee filter, or several layers of t-shirt. Clear water makes every treatment below work better.
 
-## Step 2: Purify the water — kill the germs (choose one)
+## Step 2: Purify the water — make it safe to drink by killing the germs (choose one)
 
 ### Boiling (most reliable)
 

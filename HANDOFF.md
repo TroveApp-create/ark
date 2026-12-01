@@ -11,14 +11,43 @@ the owner intends to make it public in GitHub Settings — this session could no
 
 ## Built so far
 - **Search & AI:** SQLite FTS5 index of guides (splits at ## and ### headings, reranks by heading
-  match), Kiwix ZIM library search (Wikipedia etc.), optional local llama.cpp AI started on demand.
+  match), Kiwix ZIM library search (Wikipedia etc.), local llama.cpp AI named **Noah**, always on by default (`ARK_LLM_ALWAYS_ON=off` for on-demand).
 - **Guides with SVG diagrams** (diagram sources in `tools/diagrams/*.py`, output in `content/img/`):
   survival (fire, shelter, water, food, knots, navigation, cooking, edible berries, growing food),
-  medical (first aid, illness & sanitation, common illnesses, wounds & injuries, medicines),
-  build (tools, framing a house, perimeter & walls, welding), utilities (electricity/solar,
-  plumbing, making fuel, making gasoline & diesel), hunting (handmade weapons, bullet casting &
+  medical (first aid, illness & sanitation, common illnesses, wounds & injuries, medicines, fitness & calisthenics),
+  build (tools, framing a house, perimeter & walls, welding, building a door, building a basement,
+  digging holes), utilities (electricity/solar, plumbing, making fuel, making gasoline & diesel,
+  batteries & power banks, power generation), hunting (handmade weapons, bullet casting &
   reloading — no powder charges, no homemade powder/primers), technology (radios, radio control,
-  soldering), vehicles (maintenance, tire change, engines/transmissions).
+  soldering, local network/intranet), vehicles (maintenance, tire change, engines/transmissions),
+  home & crafts — new `home` section tile in `web/app.js` (making clothes, making shoes, making
+  drinks, cleaning/soap/laundry, telling time).
+- **Everything installs/updates itself** (owner's request: nothing should need running Python by hand):
+  `ark/ai_setup.py` installs Noah (llama.cpp build for the platform from the newest numbered release —
+  `/releases/latest` is a tag without builds — `.zip` on Windows, `.tar.gz` on Linux/Mac, Pi = ubuntu-arm64,
+  else build from source; Qwen2.5 1.5B or 0.5B by RAM) from the updater, before the library download.
+  Ark OS adds `ark-build-tools.timer` (apt cmake/g++ once online). Desktop apps update into
+  `~/Ark/data/app` (`update_desktop_copy`, swapped in whole) and `desktop/ark_app.py` starts from it via
+  `ARK_ROOT`, falling back to the bundle; the spec bundles extra stdlib modules for newer code.
+- **Data drive (Ark OS / Pi):** `scripts/setup_storage.sh` via `ark-storage.service` at every boot picks
+  the largest non-system drive/partition (32 GB+), uses its filesystem as-is, formats ONLY a fully blank
+  disk (no partitions, no signature), mounts at /mnt/ark-drive and links /opt/ark/data → ark-data there,
+  moving earlier downloads over. `ARK_AUTO_LIBRARY=auto` (new default for the Pi) = full on 450 GB+,
+  standard on 200 GB+, else essential (`updater.library_profile`). The owner will use a 1 TB drive.
+- **Ask Noah (chat):** `/noah` page (web/app.js `showNoah`), `POST /api/chat` (ark/server.py `chat()`):
+  each message is searched in the library (short follow-ups are searched together with the previous
+  question), history is trimmed to `ARK_LLM_CHAT_HISTORY_CHARS`, and `ai.CHAT_SYSTEM_PROMPT` lets Noah
+  reason from sources or answer from general knowledge when it says so — never inventing safety-critical
+  numbers. Conversation kept in sessionStorage.
+- **Dictionary:** `scripts/dictionary.py` (kaikki.org English Wiktionary → `data/dictionary.sqlite`,
+  ~810k entries, ~550 MB; translations are read from both top-level and per-sense `translations`),
+  `ark/dictionary.py` (word → form → reverse translation in the user's language → FTS meaning search →
+  edit-distance suggestions; `fold()` strips Russian stress/Arabic vowel marks but keeps ñ ü ё),
+  `/api/dict`, `/dictionary` page, auto-built by the updater every 90 days (`ARK_AUTO_DICTIONARY`).
+- **Games (28, all original):** hub at `/games`, code in `web/g/` (`kit.js` + one file per game);
+  shared leaderboards and Wi-Fi rooms in `ark/games.py` (`/api/games/*`, SSE relay). Board games use
+  the kit's `api.board(def)` framework (vs computer / same device / Wi-Fi) and `ArkGames.util.search`.
+  Chess move generation is perft-verified. Tests: leaderboard, rooms relay, every game script served.
 - **School:** math, English, science, history lessons; interactive `:::quiz` blocks in every
   lesson and a final test per subject; math practice game.
 - **10 languages:** UI strings in `web/i18n.js`; hand-written emergency cards `content/emergency/<lang>.md`;
@@ -37,7 +66,7 @@ the owner intends to make it public in GitHub Settings — this session could no
   PyInstaller (`desktop/`), built by `.github/workflows/build-desktop.yml`, which also saves each app
   to a `download-<platform>` branch. Native Apple Silicon Mac build keeps getting cancelled for lack
   of GitHub macOS arm64 capacity; the Intel .dmg works on all Macs via Rosetta.
-- Tests: `python3 -m unittest tests.test_ark` (28 tests, all passing).
+- Tests: `python3 -m unittest tests.test_ark` (39 tests, all passing).
 
 ## Conventions
 - One guide at a time: diagrams (draw with `tools/diagrams/svg.py`, render-check them), very
@@ -48,19 +77,9 @@ the owner intends to make it public in GitHub Settings — this session could no
 - No injuring traps or weapon content beyond what's already there; keep safety warnings short and practical.
 
 ## Queue (in order) — next up
-1. Battery power source guide (banks, series/parallel, power box, salvaged cells, charging)
-2. How to build a door
-3. How to build a basement
-4. How to dig a hole
-5. How to make clothes
-6. How to make shoes
-7. How to make drinks
-8. Power generation (all types)
-9. Local network / intranet guide (incl. running Ark's multiplayer games with no internet)
-10. Cleaning agents, soap, detergent, laundry
-11. Telling time (analog clocks + without clocks)
-12. Games section: 25+ ORIGINAL offline games in classic genres (falling-block, block-placement,
-    arcade delivery driving, snake, merge, mines, sudoku, solitaire, checkers, chess, etc.) plus
-    competitive multiplayer over the local network and shared leaderboards — no clones of named games
-13. Smart multilingual dictionary (Wiktionary/kaikki data, translations to the 10 languages)
-14. Retry the native Apple Silicon Mac build
+Done this session: all queued items — guides 1–11, 12 (Games), 13 (Dictionary), 14 (Ask Noah).
+
+Nothing queued. Ideas: translate the new guides' UI strings (Games/Dictionary/Noah tiles are English-only),
+more guides, more games.
+
+Dropped: the native Apple Silicon Mac build — the owner is happy with Windows and the Raspberry Pi.

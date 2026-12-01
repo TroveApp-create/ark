@@ -51,16 +51,34 @@ cat > "$ROOT/etc/ark/ark.env" <<ENV
 ARK_PORT=80
 ARK_OS_MODE=1
 ARK_AUTO_UPDATE=on
-ARK_AUTO_LIBRARY=$ARK_LIBRARY
+ARK_AUTO_LIBRARY=${ARK_LIBRARY:-auto}
 ARK_LANGUAGES=${ARK_LANGUAGES:-all}
 ARK_GITHUB_TOKEN=$ARK_GITHUB_TOKEN
 PYTHONPATH=/opt/ark/pylib
 ENV
 chmod 600 "$ROOT/etc/ark/ark.env"
+# Ark's data lives on the big data drive when one is plugged in (checked at every boot).
+cat > "$ROOT/etc/systemd/system/ark-storage.service" <<UNIT
+[Unit]
+Description=Put Ark's data on the data drive (finds, mounts and links it)
+After=local-fs.target systemd-udev-settle.service
+Before=ark.service
+
+[Service]
+Type=oneshot
+Environment=ARK_USER=$ARK_USER
+ExecStart=/bin/bash /opt/ark/scripts/setup_storage.sh
+RemainAfterExit=yes
+TimeoutStartSec=600
+
+[Install]
+WantedBy=multi-user.target
+UNIT
 cat > "$ROOT/etc/systemd/system/ark.service" <<UNIT
 [Unit]
 Description=Ark offline knowledge library
-After=network.target
+After=network.target ark-storage.service
+Wants=ark-storage.service
 
 [Service]
 User=$ARK_USER
@@ -85,8 +103,36 @@ $ARK_USER ALL=(root) NOPASSWD: /usr/bin/systemctl reboot, /usr/bin/systemctl pow
 SUDO
 chmod 440 "$ROOT/etc/sudoers.d/ark"
 chown -R "$ARK_USER:" "$DEST" 2>/dev/null || true
+# Noah (the AI) installs itself when online. llama.cpp has no ready-made build for every Pi system,
+# so make sure the compiler tools are there to build it: once the Pi has internet, install them once.
+cat > "$ROOT/etc/systemd/system/ark-build-tools.service" <<'UNIT'
+[Unit]
+Description=Install compiler tools for building Noah's AI server (one time, needs internet)
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=!/var/lib/ark/build-tools.done
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends cmake g++ make && mkdir -p /var/lib/ark && touch /var/lib/ark/build-tools.done'
+TimeoutStartSec=1800
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+cat > "$ROOT/etc/systemd/system/ark-build-tools.timer" <<'UNIT'
+[Unit]
+Description=Retry installing compiler tools for Noah every few hours until it works
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=3h
+
+[Install]
+WantedBy=timers.target
+UNIT
 run systemctl daemon-reload
-run systemctl enable ark.service ark-verify.timer
+run systemctl enable ark-storage.service ark.service ark-verify.timer ark-build-tools.timer
 
 # 4. Wi-Fi hotspot + "open any address → Ark" --------------------------------------
 if command -v nmcli >/dev/null || [ -n "$DRY" ]; then

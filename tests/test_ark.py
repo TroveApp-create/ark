@@ -1,6 +1,7 @@
 """End-to-end tests: real server, real ZIM file, mock LLM.  python3 -m unittest -v"""
 import http.client
 import json
+import re
 import os
 import socket
 import subprocess
@@ -90,6 +91,9 @@ class ArkTest(unittest.TestCase):
         cls.vault_dir = data / "vault"
         make_vault(cls.vault_dir)
         make_fda_labels(data / "drugs-raw")
+        subprocess.run([sys.executable, str(ROOT / "scripts" / "dictionary.py"), "build", "--src",
+                        str(ROOT / "tests" / "dictionary_fixture.jsonl"), "--out", str(data / "dictionary.sqlite")],
+                       check=True, capture_output=True)
         try:
             import make_test_map
             (data / "maps").mkdir()
@@ -105,7 +109,7 @@ class ArkTest(unittest.TestCase):
         env = dict(os.environ, ARK_DATA_DIR=str(data), ARK_PORT=str(cls.port), ARK_HOST="127.0.0.1",
                    ARK_LLM_URL=f"http://127.0.0.1:{llm_port}",
                    ARK_LLM_COMMAND=f"{sys.executable} {ROOT}/tests/mock_llm.py {llm_port}",
-                   ARK_LLM_IDLE_STOP_S="1", ARK_IDLE_CLOSE_S="1", ARK_AUTO_VAULT="off", ARK_AUTO_UPDATE="off")
+                   ARK_LLM_IDLE_STOP_S="1", ARK_LLM_ALWAYS_ON="off", ARK_IDLE_CLOSE_S="1", ARK_AUTO_VAULT="off", ARK_AUTO_UPDATE="off")
         cls.srv = subprocess.Popen([sys.executable, "-m", "ark"], cwd=ROOT, env=env,
                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         for _ in range(100):
@@ -315,6 +319,98 @@ class ArkTest(unittest.TestCase):
             block = js.split(f"    {l}: [")[1].split("]")[0]
             self.assertEqual(len(_re.findall(r'"(?:[^"\\]|\\.)*"', block)), n_keys, l)
 
+    def post(self, path, obj):
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
+        c.request("POST", path, json.dumps(obj), {"Content-Type": "application/json"})
+        r = c.getresponse()
+        body = json.loads(r.read() or b"{}")
+        c.close()
+        return r.status, body
+
+    def test_dictionary_lookup_forms_translations_and_meanings(self):
+        from urllib.parse import quote
+        r = self.json("/api/dict?w=Water&lang=es")
+        self.assertEqual((r["via"], r["entries"][0]["word"]), ("word", "water"))
+        self.assertEqual(r["entries"][0]["tr"]["es"][0]["w"], "agua")
+        self.assertEqual([t["w"] for t in r["entries"][0]["tr"]["zh"]], ["水"])  # Mandarin only, no dialects
+        r = self.json("/api/dict?w=geese")
+        self.assertEqual((r["via"], r["base"], r["entries"][0]["word"]), ("form", "goose", "goose"))
+        self.assertEqual(self.json("/api/dict?w=ran")["entries"][0]["word"], "run")
+        r = self.json("/api/dict?lang=hi&w=" + quote("दौड़ना"))  # translations listed under a sense
+        self.assertEqual((r["via"], r["entries"][0]["word"]), ("translation", "run"))
+        # Russian stress mark and capital letters don't matter
+        self.assertEqual(self.json("/api/dict?lang=ru&w=" + quote("ВОДА"))["entries"][0]["word"], "water")
+        r = self.json("/api/dict?w=agua&lang=es")
+        self.assertEqual((r["via"], r["from_lang"], r["entries"][0]["word"]), ("translation", "es", "water"))
+        r = self.json("/api/dict?w=fear%20of%20heights")
+        self.assertEqual(r["meanings"][0]["word"], "acrophobia")
+        self.assertIn("water", self.json("/api/dict?w=watr")["suggestions"])
+        r = self.json("/api/search?q=agua&lang=es")
+        self.assertEqual(r["handbook"][0]["source"], "dictionary")
+        self.assertTrue(self.json("/api/dict/info")["available"])
+
+    def test_chat_with_noah_streams_sources_and_answer(self):
+        msgs = [{"role": "user", "content": "how do I purify water?"},
+                {"role": "assistant", "content": "Boil it."},
+                {"role": "user", "content": "with bleach?"}]  # short follow-up: searched with the earlier question
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=60)
+        c.request("POST", "/api/chat", json.dumps({"messages": msgs, "lang": "en"}), {"Content-Type": "application/json"})
+        r = c.getresponse()
+        self.assertEqual(r.getheader("Content-Type"), "text/event-stream")
+        text = r.read().decode()
+        c.close()
+        sources = json.loads(text.split("event: sources\ndata: ")[1].split("\n")[0])
+        self.assertTrue(any("water" in s["url"] for s in sources), sources)
+        self.assertIn("event: token", text)
+        self.assertIn("event: done", text)
+        self.assertEqual(self.post("/api/chat", {"messages": [{"role": "assistant", "content": "hi"}]})[0], 400)
+        self.assertEqual(self.get("/noah")[0], 200)
+
+    def test_game_leaderboard(self):
+        for name, sc in (("Ann", 50), ("Bo<b>", 120), ("Cy", 80)):
+            status, res = self.post("/api/games/score", {"game": "unit-test", "name": name, "score": sc})
+            self.assertEqual(status, 200)
+        self.assertEqual(res["rank"], 2)
+        top = self.json("/api/games/scores?game=unit-test")
+        self.assertEqual([e["score"] for e in top], [120, 80, 50])
+        self.assertEqual(top[0]["name"], "Bob")  # markup stripped from names
+        self.post("/api/games/score", {"game": "unit-fast", "name": "A", "score": 30, "lower": True})
+        status, res = self.post("/api/games/score", {"game": "unit-fast", "name": "B", "score": 20, "lower": True})
+        self.assertEqual(res["rank"], 1)  # lower-is-better games keep the smallest first
+        self.assertEqual(self.post("/api/games/score", {"game": "../x", "name": "A", "score": 1})[0], 400)
+        self.assertEqual(self.post("/api/games/score", {"game": "ok", "name": "A", "score": "lots"})[0], 400)
+
+    def test_game_rooms_relay_messages(self):
+        status, host = self.post("/api/games/create", {"game": "unit-board", "name": "Host"})
+        self.assertEqual((status, host["seat"]), (200, 0))
+        self.assertEqual(len(self.json("/api/games/rooms?game=unit-board")), 1)
+        status, guest = self.post("/api/games/join", {"room": host["room"], "name": "Guest"})
+        self.assertEqual((status, guest["seat"], len(guest["players"])), (200, 1, 2))
+        self.assertEqual(self.json("/api/games/rooms?game=unit-board"), [])  # full rooms are not listed
+        self.assertEqual(self.post("/api/games/join", {"room": host["room"], "name": "Late"})[0], 400)
+        self.assertEqual(self.post("/api/games/send", {"room": host["room"], "token": "wrong", "data": {}})[0], 404)
+        self.post("/api/games/send", {"room": host["room"], "token": host["token"], "data": {"move": 0}})
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        c.request("GET", f"/api/games/events?room={host['room']}&token={guest['token']}")
+        r = c.getresponse()
+        self.assertEqual(r.getheader("Content-Type"), "text/event-stream")
+        seen = []
+        while not any('"move": 0' in l for l in seen):
+            seen.append(r.fp.readline().decode())
+        c.close()
+        self.assertTrue(any('"from": 0' in l for l in seen))
+
+    def test_games_page_and_scripts_are_served(self):
+        status, _, body = self.get("/games/chess")
+        self.assertEqual(status, 200)
+        self.assertIn(b"<main", body)  # single-page app shell
+        status, _, body = self.get("/g/kit.js")
+        self.assertEqual(status, 200)
+        ids = re.findall(r'\{ id: "([a-z]+)"', body.decode())
+        self.assertGreaterEqual(len(ids), 25)
+        for gid in ids:
+            self.assertEqual(self.get(f"/g/{gid}.js")[0], 200, gid)
+
     def test_ai_starts_on_demand_streams_and_stops_when_idle(self):
         status, _, body = self.get("/api/ask?q=how+to+purify+water")
         text = body.decode()
@@ -334,6 +430,176 @@ class ArkTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AlwaysOnAITest(unittest.TestCase):
+    """With ARK_LLM_ALWAYS_ON the model starts by itself and comes back after a crash."""
+
+    def test_model_starts_at_boot_and_restarts_after_crash(self):
+        from ark import ai, config
+        port = free_port()
+        saved = (config.LLM_URL, config.LLM_COMMAND, config.LLM_ALWAYS_ON)
+        config.LLM_URL = f"http://127.0.0.1:{port}"
+        config.LLM_COMMAND = f"{sys.executable} {ROOT}/tests/mock_llm.py {port}"
+        config.LLM_ALWAYS_ON = True
+        orig_keeper = ai.ModelManager._keeper
+        ai.ModelManager._keeper = lambda self: orig_keeper(self, interval=0.5)
+        try:
+            mm = ai.ModelManager()
+            deadline = time.monotonic() + 30
+            while time.monotonic() < deadline and not ai.available():
+                time.sleep(0.25)
+            self.assertTrue(ai.available(), "model should start without any request")
+            mm.proc.kill()
+            mm.proc.wait()
+            time.sleep(0.5)
+            deadline = time.monotonic() + 30
+            while time.monotonic() < deadline and not ai.available():
+                time.sleep(0.25)
+            self.assertTrue(ai.available(), "keeper should restart the model")
+        finally:
+            ai.ModelManager._keeper = orig_keeper
+            mm.stop()
+            config.LLM_URL, config.LLM_COMMAND, config.LLM_ALWAYS_ON = saved
+
+
+class NoahAutoSetupTest(unittest.TestCase):
+    """ark/ai_setup.py installs llama-server + a model by itself (here from local fake downloads)."""
+
+    def test_picks_the_right_download_for_each_system(self):
+        from ark import ai_setup
+        rel = {"assets": [{"name": n} for n in (  # names as published for llama.cpp b12898
+               "llama-b1-bin-win-cpu-x64.zip", "llama-b1-bin-win-cuda-12.4-x64.zip", "cudart-llama-bin-win-cuda-12.4-x64.zip",
+               "llama-b1-bin-win-cpu-arm64.zip", "llama-b1-bin-macos-arm64.tar.gz", "llama-b1-bin-macos-x64.tar.gz",
+               "llama-b1-bin-ubuntu-x64.tar.gz", "llama-b1-bin-ubuntu-vulkan-x64.tar.gz", "llama-b1-bin-ubuntu-arm64.tar.gz",
+               "llama-b1-bin-linux-arm64-snapdragon.tar.gz", "llama-b1-bin-ubuntu-vulkan-arm64.tar.gz")]}
+        pick = lambda sysname, mach: (ai_setup.pick_asset(rel, ai_setup.asset_patterns(sysname, mach)) or {}).get("name")
+        self.assertEqual(pick("Windows", "AMD64"), "llama-b1-bin-win-cpu-x64.zip")
+        self.assertEqual(pick("Windows", "ARM64"), "llama-b1-bin-win-cpu-arm64.zip")
+        self.assertEqual(pick("Darwin", "arm64"), "llama-b1-bin-macos-arm64.tar.gz")
+        self.assertEqual(pick("Linux", "x86_64"), "llama-b1-bin-ubuntu-x64.tar.gz")
+        self.assertEqual(pick("Linux", "aarch64"), "llama-b1-bin-ubuntu-arm64.tar.gz")  # Raspberry Pi
+        self.assertIsNone(ai_setup.pick_asset({"assets": []}, ai_setup.asset_patterns("Linux", "aarch64")))
+
+    @unittest.skipIf(os.name == "nt", "uses a shell script as the fake server")
+    def test_installs_model_and_server_then_noah_can_start(self):
+        import zipfile
+        from ark import ai_setup, config
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "model.gguf").write_bytes(b"GGUF fake model")
+            import io
+            import tarfile
+            with tarfile.open(d / "llama-b9-bin-test.tar.gz", "w:gz") as tf:  # Linux/Mac builds are .tar.gz
+                data = b"#!/bin/sh\necho version 9\n"
+                info = tarfile.TarInfo("build/bin/llama-server")
+                info.size, info.mode = len(data), 0o755
+                tf.addfile(info, io.BytesIO(data))
+            # like the real API: a list, and the newest release ("v1.1.0") has no builds at all
+            (d / "release.json").write_text(json.dumps([{"tag_name": "v1.1.0", "assets": []}, {"tag_name": "b9", "assets": [
+                {"name": "llama-b9-bin-test.tar.gz", "size": 100,
+                 "browser_download_url": (d / "llama-b9-bin-test.tar.gz").as_uri()}]}]))
+            saved = (config.DATA_DIR, config.LLM_COMMAND, config.AUTO_AI, ai_setup.RELEASES, dict(ai_setup.MODELS),
+                     ai_setup.asset_patterns)
+            try:
+                config.DATA_DIR, config.LLM_COMMAND, config.AUTO_AI = d / "data", "", "on"
+                ai_setup.RELEASES = (d / "release.json").as_uri()
+                ai_setup.MODELS["small"] = ai_setup.MODELS["tiny"] = ("m.gguf", (d / "model.gguf").as_uri())
+                ai_setup.asset_patterns = lambda *a: [r"bin-test\.tar\.gz$"]
+                self.assertEqual(ai_setup.argv(), [])          # nothing installed yet
+                self.assertTrue(ai_setup.ensure(log=lambda *a: None))
+                argv = ai_setup.argv()
+                self.assertTrue(argv[0].endswith("llama-server") and Path(argv[0]).exists())
+                self.assertEqual(argv[argv.index("-m") + 1], str(d / "data" / "ai" / "m.gguf"))
+                self.assertEqual(ai_setup.state()["version"], "b9")
+                self.assertTrue(ai_setup.ensure(log=lambda *a: None))  # second run: nothing to do
+            finally:
+                (config.DATA_DIR, config.LLM_COMMAND, config.AUTO_AI, ai_setup.RELEASES, models,
+                 ai_setup.asset_patterns) = saved
+                ai_setup.MODELS.clear(); ai_setup.MODELS.update(models)
+
+    def test_desktop_update_swaps_in_a_complete_copy(self):
+        from ark import updater
+        with tempfile.TemporaryDirectory() as d:
+            app = Path(d) / "app"
+            calls = []
+
+            def fake_update(root, repo, token="", branch="main"):
+                calls.append(root)
+                (Path(root) / "ark").mkdir(parents=True, exist_ok=True)
+                (Path(root) / "ark" / "server.py").write_text("# new")
+                (Path(root) / ".ark_version").write_text("abc123")
+                return True
+            saved = (updater._api, updater.update_code)
+            try:
+                updater._api = lambda url, token: __import__("io").BytesIO(json.dumps({"sha": "abc123"}).encode())
+                updater.update_code = fake_update
+                self.assertTrue(updater.update_desktop_copy(app, "x/y"))
+                self.assertEqual((app / ".ark_version").read_text(), "abc123")
+                self.assertFalse((Path(d) / "app.next").exists())
+                self.assertFalse(updater.update_desktop_copy(app, "x/y"))  # already current
+                self.assertEqual(len(calls), 1)
+            finally:
+                updater._api, updater.update_code = saved
+
+
+class DataDriveTest(unittest.TestCase):
+    """Ark OS puts its data on the big data drive and sizes the library to it — nothing to do by hand."""
+
+    def test_library_profile_follows_drive_size(self):
+        import shutil
+        from ark import updater
+        from unittest import mock
+        shutil_usage = type(shutil.disk_usage("/"))
+        for total, want in ((1000e9, "full"), (500e9, "full"), (256e9, "standard"), (128e9, "essential")):
+            with mock.patch("shutil.disk_usage", return_value=shutil_usage(total, 0, total)):
+                self.assertEqual(updater.library_profile("auto", ROOT), want)
+        self.assertEqual(updater.library_profile("standard", ROOT), "standard")
+
+    @unittest.skipIf(os.name == "nt", "bash script")
+    def test_storage_script_uses_drive_and_never_formats_a_used_one(self):
+        lsblk_rows = {
+            "partitioned": ['NAME="sda" TYPE="disk" SIZE="64000000000" FSTYPE="" PKNAME=""',
+                            'NAME="sda2" TYPE="part" SIZE="63000000000" FSTYPE="ext4" PKNAME="sda"',
+                            'NAME="sdb" TYPE="disk" SIZE="1000204886016" FSTYPE="" PKNAME=""',
+                            'NAME="sdb1" TYPE="part" SIZE="1000203837440" FSTYPE="exfat" PKNAME="sdb"'],
+            "blank": ['NAME="sda" TYPE="disk" SIZE="64000000000" FSTYPE="" PKNAME=""',
+                      'NAME="sda2" TYPE="part" SIZE="63000000000" FSTYPE="ext4" PKNAME="sda"',
+                      'NAME="sdb" TYPE="disk" SIZE="1000204886016" FSTYPE="" PKNAME=""'],
+            "none": ['NAME="sda" TYPE="disk" SIZE="64000000000" FSTYPE="" PKNAME=""',
+                     'NAME="sda2" TYPE="part" SIZE="63000000000" FSTYPE="ext4" PKNAME="sda"'],
+        }
+        for case, rows in lsblk_rows.items():
+            with self.subTest(case), tempfile.TemporaryDirectory() as d:
+                d = Path(d)
+                fake = d / "bin"
+                fake.mkdir()
+                log = d / "calls.log"
+                (fake / "lsblk").write_text("#!/bin/bash\nif [[ \"$*\" == *-bnPo* ]]; then cat <<'L'\n" + "\n".join(rows) +
+                                            "\nL\nelif [[ \"$*\" == *PKNAME* ]]; then echo sda; fi\n")
+                for tool in ("findmnt", "udevadm", "blkid", "wipefs", "mount", "umount", "mountpoint", "mkfs.ext4",
+                             "chown", "sleep"):
+                    body = f'echo "{tool} $*" >> "{log}"\n'
+                    body += {"findmnt": "echo /dev/sda2\n", "mountpoint": "exit 1\n"}.get(tool, "")
+                    (fake / tool).write_text("#!/bin/bash\n" + body)
+                for f in fake.iterdir():
+                    f.chmod(0o755)
+                data = d / "opt" / "ark" / "data"
+                (data / "zim").mkdir(parents=True)
+                (data / "zim" / "book.zim").write_text("x")
+                env = dict(os.environ, PATH=f"{fake}:{os.environ['PATH']}", ARK_DEST=str(d / "opt" / "ark"),
+                           ARK_MNT=str(d / "mnt"))
+                out = subprocess.run(["bash", str(ROOT / "scripts" / "setup_storage.sh")], env=env,
+                                     capture_output=True, text=True).stdout
+                calls = log.read_text() if log.exists() else ""
+                if case == "none":
+                    self.assertIn("no data drive", out)
+                    self.assertTrue((data / "zim" / "book.zim").exists())
+                    continue
+                self.assertEqual("mkfs.ext4" in calls, case == "blank", calls)   # only a blank drive is formatted
+                self.assertIn("/dev/sdb1" if case == "partitioned" else "/dev/sdb", out)
+                self.assertTrue(data.is_symlink())
+                self.assertTrue((d / "mnt" / "ark-data" / "zim" / "book.zim").exists())  # earlier downloads moved over
 
 
 class VaultToolTest(unittest.TestCase):

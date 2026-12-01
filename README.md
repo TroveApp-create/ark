@@ -22,6 +22,16 @@ a school curriculum for kids. No internet, no app to install, no accounts.
 - **Software Vault**: offline GPS apps and maps, operating systems to rebuild a
   PC or this Pi, bootable-USB and rescue tools, everyday programs, and Android
   apps — every file fingerprinted, checked weekly, and repairable.
+- **Ask Noah**: a chat with Noah, the AI helper running on the Ark itself. It looks
+  up every question in the library and cites sources; when the library doesn't cover
+  something it says it's answering from general knowledge.
+- **Dictionary** (downloaded once, ~550 MB): 800,000+ English words from Wiktionary with
+  meanings, examples and translations into all 10 languages. Type a word in any of
+  them ("perro", "собака", "狗"), a form ("geese"), a misspelling, or a meaning
+  ("fear of heights").
+- **Games** (included): 28 original offline games — arcade, puzzles, Solitaire and
+  board games (chess, checkers, and more) — with high scores shared by everyone on
+  the same Ark, and 📶 multiplayer over the Wi-Fi with no internet.
 - **School** (included): lessons with answer keys in **Math, English, Science,
   and History**, plus an endless math practice game.
 - **Library** (downloaded once): Wikipedia, WikiHow, iFixit, MDWiki and WikEM
@@ -29,7 +39,8 @@ a school curriculum for kids. No internet, no app to install, no accounts.
   (DIY, electronics, outdoors, gardening, cooking), Simple English Wikipedia,
   Wikibooks, PhET science simulations, Project Gutenberg, and more.
 - **Search everything at once** in well under 2 seconds, with an optional
-  **AI helper** that writes an answer from what was found and cites the sources.
+  **AI helper, Noah**, that writes an answer from what was found and cites the sources.
+  Noah is a small AI model that runs on the device itself, always on.
 
 ## Automatic updates
 
@@ -40,10 +51,15 @@ at the bottom of every page):
 1. **Ark itself**: new guides, fixes and features from GitHub. It restarts
    itself to use them (only when nothing is downloading). Local edits are never
    overwritten.
-2. **Software Vault essentials** that aren't saved yet.
-3. **The library**: downloads the chosen set and swaps in newer monthly
+   The Windows and Mac apps update the same way: the newest Ark is kept in
+   `~/Ark/data/app` and the app restarts into it (if it ever fails to start,
+   the app falls back to its built-in version).
+2. **Noah, the AI helper**: installed the first time (see below), then kept
+   current.
+3. **Software Vault essentials** that aren't saved yet.
+4. **The library**: downloads the chosen set and swaps in newer monthly
    versions, deleting the old copy afterwards. It always leaves 5 GB free.
-4. **The Drug Reference**, refreshed monthly.
+5. **The Drug Reference**, refreshed monthly, and the **Dictionary** every 90 days.
 
 With no internet everything keeps working; it just waits. Settings (environment
 variables, or `/etc/systemd/system/ark.service` on the Pi):
@@ -53,6 +69,7 @@ variables, or `/etc/systemd/system/ark.service` on the Pi):
 | `ARK_AUTO_UPDATE` | `on` | `off` turns all of this off |
 | `ARK_AUTO_LIBRARY` | `essential` (laptop), `standard` (Pi) | `essential` ~22 GB, `standard` ~113 GB, `full` ~245 GB, or `off` |
 | `ARK_UPDATE_HOURS` | `6` | how often to check |
+| `ARK_AUTO_DICTIONARY` | `on` | `off` skips the ~530 MB Wiktionary dictionary download |
 | `ARK_GITHUB_TOKEN` | — | needed only while the GitHub repo is private |
 
 **Private repo:** a copy made with `git clone` (logged in to GitHub) updates
@@ -124,11 +141,14 @@ refresh it). Without it, everything except the Wikipedia library still works.
 `set ARK_HOST=0.0.0.0`) and other devices on the same network can open
 `http://<laptop's IP>:8000`.
 
-**AI helper on a laptop (optional):** download a `llama-server` build for your
-system from the llama.cpp releases page and a model with
-`download_content.py --model small`, then set
-`ARK_LLM_COMMAND="path/to/llama-server -m data/models/model.gguf --port 8081"`
-before starting.
+**Noah, the AI helper, installs itself** — on the Pi, laptops and the desktop apps.
+The first time Ark is online it downloads a llama.cpp server built for your system
+(or builds it from source on a Pi without a ready-made one; Ark OS installs the
+compiler tools for that by itself) and a small model (~1 GB; a smaller one on
+computers with under 3 GB of RAM) into `data/ai/`, then keeps it updated. Noah
+starts with Ark and stays loaded; `ARK_LLM_ALWAYS_ON=off` loads it only when asked,
+`ARK_AUTO_AI=off` skips the install, `ARK_AI_MODEL=small|tiny` picks the model,
+and `ARK_LLM_COMMAND` uses your own llama-server instead.
 
 ## Ark OS (test build 000.001.002)
 
@@ -161,7 +181,14 @@ on, and the Pi **is** Ark. No setup, no internet needed.
 
 **Flash it:** Raspberry Pi Imager → *Choose OS* → *Use custom* → pick the
 `.img.xz` → choose the SD card → **No** to "apply OS customisation settings".
-Use a 32 GB+ card for Ark alone, 128–256 GB+ for the library (or add a USB SSD).
+Use a 32 GB+ card or USB stick for the system, and plug in a **data drive** (USB
+SSD or hard drive, 256 GB–1 TB+). Ark OS finds it at every boot, mounts it and
+keeps all its data there — nothing to set up. It uses the drive's existing
+format (ext4, exFAT, NTFS) and keeps any files already on it; only a brand-new,
+completely blank drive is formatted. The library is sized to the drive
+automatically: **full** (Wikipedia with pictures, 60,000 books…) on 500 GB+,
+**standard** on 200 GB+, **essential** below that. Without a drive, Ark keeps its
+data on the system disk and moves it over when you add one.
 
 **Defaults:** login `ark` / `ark` (change it: `passwd`), Wi-Fi "Ark Library"
 (open unless you set a password), Ark at http://10.42.0.1 from any device.
@@ -187,7 +214,7 @@ with the library copied (`rsync -a /opt/ark/data/ /media/backup/`).
 ## Setup (needs internet once)
 
 1. Flash **Raspberry Pi OS (64-bit, Bookworm or newer)** with Raspberry Pi Imager.
-2. Mount the SSD at `/opt/ark/data` (or symlink it there).
+2. Plug in the data drive (SSD). The installer sets Ark up to use it automatically.
 3. Install:
    ```bash
    git clone <this repo> ark && cd ark
@@ -300,6 +327,43 @@ fixes damaged bits, not a dead drive.
 **Copyright.** The built-in lists are public-domain books and free/open-source
 software. archive.org also hosts copyrighted material; when you add your own
 items, stick to things you have the right to keep.
+
+## Dictionary
+
+`scripts/dictionary.py update` downloads English Wiktionary as extracted by
+kaikki.org (~530 MB, resumable) and builds `data/dictionary.sqlite` (~550 MB):
+definitions, an example, pronunciation, synonyms, word origin, every word form,
+and translations into es fr pt de zh ar hi ru vi — indexed both ways, so any of
+the 10 languages can be looked up (English is the bridge between them). Ark does
+this by itself when online and refreshes it every 90 days (`ARK_AUTO_DICTIONARY=off`
+to skip). Lookups take a few milliseconds; single-word searches in the main search
+box also show the dictionary entry first. Content: CC BY-SA 4.0, Wiktionary
+contributors.
+
+## Games
+
+Open **🎮 Games** on the home page. Everything runs in the browser and works
+offline; scores go to a leaderboard on the Ark itself (`data/games/scores.json`),
+shared by every phone and laptop connected to it.
+
+- **Arcade:** Rubble (falling pieces of 3–5 blocks), Serpent, Courier (delivery
+  driving), Wall Breaker, Paddle Duel, Rock Field, Updraft, Type Fast.
+- **Puzzle:** Block Fit, Merge, Mines, Sudoku, Slide Puzzle, Lanterns, Memory
+  Match, Echo, Picture Logic, Code Breaker, Math Race.
+- **Cards:** Solitaire. **Board:** Chess, Checkers, Four in a Row, Noughts &
+  Crosses, Reversi, Dots & Boxes, Mancala, Sea Battle — each against the
+  computer (3 levels), two people on one device, or over the Wi-Fi.
+
+**Playing together (📶):** everyone joins the same Ark (its Wi-Fi, or the same
+network as the computer running it), opens the game and picks *With others on
+this Wi-Fi*; one person starts a game, the others tap *Join*. The Ark server
+relays the moves (`ark/games.py`); nothing leaves the local network. The
+Windows/Mac apps only accept connections from their own computer unless you set
+`ARK_HOST=0.0.0.0`.
+
+Games live in `web/g/<id>.js` and share `web/g/kit.js` (controls, leaderboards,
+the Wi-Fi lobby and a turn-based board-game framework with an alpha-beta search
+for computer players).
 
 ## Using it
 

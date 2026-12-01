@@ -11,7 +11,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-from . import ai, config
+from . import ai, ai_setup, config, games
+from .dictionary import Dictionary
 from .drugs import DrugDB
 from .handbook import Handbook, build_index
 from .jobs import Jobs, catalog
@@ -53,16 +54,20 @@ class App:
         self.library = Library()
         self.vault = Vault()
         self.drugs = DrugDB()
+        self.dictionary = Dictionary()
         self.maps = Maps()
         self.jobs = Jobs(self.vault.root)
         self.updater = Updater(self)
         self.cache = LRU()
         self.model = ai.ModelManager()
+        self.scores = games.Scores()
+        self.rooms = games.Rooms()
 
     def search(self, q, lang="en"):
         def run():
             t0 = time.monotonic()
-            hb = self.handbook.search(q, limit=8, lang=lang) + self.drugs.as_results(q) + self.vault.search(q)
+            hb = (self.dictionary.as_results(q, lang) + self.handbook.search(q, limit=8, lang=lang)
+                  + self.drugs.as_results(q) + self.vault.search(q))
             lib, timed_out = self.library.search(q)
             return dict(query=q, handbook=hb, library=lib, timed_out=timed_out,
                         ms=round((time.monotonic() - t0) * 1000))
@@ -167,6 +172,10 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/updates/run":
             self.app.updater.run_now()
             return self.send_json({"ok": True, "enabled": self.app.updater.state["enabled"]})
+        if url.path == "/api/chat":
+            return self.chat()
+        if url.path.startswith("/api/games/"):
+            return self.games_post(url.path[11:])
         if url.path != "/api/vault/download":
             return self.send_json({"error": "not found"}, 404)
         try:
@@ -242,11 +251,17 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(app.jobs.status())
         if route == "library":
             return self.send_json({"books": app.library.list(), "errors": app.library.errors})
+        if route == "dict":
+            return self.send_json(app.dictionary.lookup((qs.get("q") or qs.get("w") or [""])[0][:80], lang))
+        if route == "dict/info":
+            return self.send_json(app.dictionary.info())
+        if route.startswith("games/"):
+            return self.games_get(route[6:], qs)
         if route == "status":
             return self.send_json({"ai": app.model.enabled, "ai_loaded": ai.available(), "books": len(app.library.books),
                                    "guides": len(app.handbook.list_guides()),
                                    "vault": len(app.vault.items),
-                                   "drugs": app.drugs.available})
+                                   "drugs": app.drugs.available, "dictionary": app.dictionary.available})
         return self.send_json({"error": "unknown endpoint"}, 404)
 
     def drugs_api(self, rest, qs, q):
@@ -290,7 +305,125 @@ class Handler(BaseHTTPRequestHandler):
                 event(kind, chunk)
             event("done", "")
         except (OSError, RuntimeError):
-            event("error", "The AI helper is off. The search results above still work.")
+            event("error", "Noah (the AI helper) is off. The search results above still work.")
+
+    def chat(self):
+        """Ask Noah: a multi-turn chat. Each message is searched in the library; Server-Sent Events back."""
+        try:
+            body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 60000)) or b"{}")
+            msgs = [m for m in body.get("messages") or [] if isinstance(m, dict) and m.get("role") in ("user", "assistant")
+                    and isinstance(m.get("content"), str)]
+        except (ValueError, AttributeError):
+            return self.send_json({"error": "bad request"}, 400)
+        lang = body.get("lang") if body.get("lang") in LANGS else "en"
+        if not msgs or msgs[-1]["role"] != "user" or not msgs[-1]["content"].strip():
+            return self.send_json({"error": "send a question"}, 400)
+        question = msgs[-1]["content"].strip()[:1000]
+        # short follow-ups ("and for children?") are searched together with the previous question
+        earlier = [m["content"] for m in msgs[:-1] if m["role"] == "user"]
+        query = question if len(question.split()) >= 5 or not earlier else f"{earlier[-1][:200]} {question}"
+        history, used = [], 0
+        for m in reversed(msgs[:-1]):
+            text = m["content"].strip()[:600]
+            if used + len(text) > config.LLM_CHAT_HISTORY_CHARS:
+                break
+            history.insert(0, {"role": m["role"], "content": text})
+            used += len(text)
+        while history and history[0]["role"] != "user":  # chat templates expect user/assistant pairs
+            history.pop(0)
+        merged = []
+        for m in history:  # merge accidental repeats of the same role
+            if merged and merged[-1]["role"] == m["role"]:
+                merged[-1]["content"] += "\n" + m["content"]
+            else:
+                merged.append(m)
+        if merged and merged[-1]["role"] == "user":
+            merged.pop()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+
+        def event(name, data):
+            self.wfile.write(f"event: {name}\ndata: {json.dumps(data)}\n\n".encode())
+            self.wfile.flush()
+
+        try:
+            res = self.app.search(query[:300], lang)
+            passages = self.app.passages_for(res, config.LLM_CONTEXT_PASSAGES)
+            event("sources", [{"title": p["title"], "url": p["url"], "source_title": p["source_title"]} for p in passages])
+            messages = ai.build_chat_messages(merged, question, passages, lang)
+            for kind, chunk in self.app.model.run(messages, config.LLM_CHAT_MAX_TOKENS):
+                event(kind, chunk)
+            event("done", "")
+        except (BrokenPipeError, ConnectionResetError):
+            return
+        except (OSError, RuntimeError):
+            event("error", "Noah isn't running on this Ark right now. The library search below still works.")
+
+    # ---- games: shared leaderboards and local multiplayer rooms -----------
+    def games_post(self, action):
+        try:
+            body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 20000)) or b"{}")
+            if not isinstance(body, dict):
+                raise ValueError
+        except ValueError:
+            return self.send_json({"error": "bad request"}, 400)
+        app = self.app
+        try:
+            if action == "score":
+                rank, top = app.scores.add(str(body.get("game")), body.get("name"), body.get("score"),
+                                           bool(body.get("lower")))
+                return self.send_json({"rank": rank, "scores": top})
+            if action == "create":
+                return self.send_json(app.rooms.create(str(body.get("game")), body.get("name"), body.get("max") or 2))
+            if action == "join":
+                return self.send_json(app.rooms.join(str(body.get("room")), body.get("name")))
+            if action == "send":
+                app.rooms.send(str(body.get("room")), str(body.get("token")), body.get("data"))
+                return self.send_json({"ok": True})
+            if action == "leave":
+                app.rooms.leave(str(body.get("room")), str(body.get("token")))
+                return self.send_json({"ok": True})
+        except KeyError as e:
+            return self.send_json({"error": str(e).strip("'")}, 404)
+        except (ValueError, TypeError) as e:
+            return self.send_json({"error": str(e) or "bad request"}, 400)
+        return self.send_json({"error": "unknown endpoint"}, 404)
+
+    def games_get(self, action, qs):
+        arg = lambda k: (qs.get(k) or [""])[0]
+        if action == "scores":
+            return self.send_json(self.app.scores.top(arg("game")))
+        if action == "rooms":
+            return self.send_json(self.app.rooms.list(arg("game")))
+        if action != "events":
+            return self.send_json({"error": "unknown endpoint"}, 404)
+        room, token = arg("room"), arg("token")
+        try:
+            since = int(self.headers.get("Last-Event-ID") or arg("since") or 0)
+        except ValueError:
+            since = 0
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        try:
+            while True:
+                got = self.app.rooms.listen(room, token, since)
+                if got is None:
+                    self.wfile.write(b"event: gone\ndata: {}\n\n")
+                    self.wfile.flush()
+                    return
+                msgs, since = got
+                if msgs:
+                    out = "".join(f"id: {since}\ndata: {json.dumps(m)}\n\n" for m in msgs[-50:])
+                else:
+                    out = ": ping\n\n"
+                self.wfile.write(out.encode())
+                self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            self.app.rooms.leave(room, token)
 
     def zim(self, rest):
         name, _, inner = rest.partition("/")
@@ -370,7 +503,8 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_bytes(target.read_bytes(), ctype, cache=cache)
 
     def static(self, path):
-        if path == "/" or path.startswith(("/guide/", "/school", "/section/", "/library", "/books", "/software", "/drugs", "/updates", "/emergency", "/maps")):
+        if path == "/" or path.startswith(("/guide/", "/school", "/section/", "/library", "/books", "/software", "/drugs", "/updates", "/emergency", "/maps", "/dictionary", "/noah")) \
+                or path == "/games" or path.startswith("/games/"):
             path = "/index.html"  # single-page app routes
         target = (config.WEB_DIR / path.lstrip("/")).resolve()
         if not str(target).startswith(str(config.WEB_DIR.resolve())) or not target.is_file():
@@ -393,8 +527,8 @@ def main():
         print("Indexed %d guides, %d sections" % build_index())
     Handler.app = App()
     print(f"Ark: {len(Handler.app.handbook.list_guides())} guides, "
-          f"{len(Handler.app.library.books)} ZIM books, AI "
-          f"{'running' if ai.available() else 'on demand' if config.LLM_COMMAND else 'off'}")
+          f"{len(Handler.app.library.books)} ZIM books, Noah (AI) "
+          f"{'running' if ai.available() else ('always on' if config.LLM_ALWAYS_ON else 'on demand') if ai_setup.argv() else 'not installed yet (installs itself when online)'}")
     for name, err in Handler.app.library.errors.items():
         print(f"  ! skipped {name}: {err}")
     if Handler.app.updater.state["enabled"]:
@@ -402,6 +536,7 @@ def main():
     else:
         Handler.app.jobs.auto_start()
     srv = ThreadingHTTPServer((a.host, a.port), Handler)
+    config.PORT_IN_USE = a.port
     srv.daemon_threads = True
     url = f"http://{'localhost' if a.host in ('0.0.0.0', '127.0.0.1') else a.host}:{a.port}"
     print(f"Ark is running: open {url}  (close this window or press Ctrl+C to stop)")

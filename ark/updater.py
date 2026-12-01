@@ -22,7 +22,7 @@ import zipfile
 from datetime import datetime
 from pathlib import Path
 
-from . import config
+from . import ai_setup, config
 
 RESTART_EXIT_CODE = 3   # start scripts and systemd start Ark again on this code
 SKIP_ON_UPDATE = {"data", "venv", "wheels", ".git", ".ark_version", "llama.cpp"}
@@ -107,6 +107,40 @@ def update_code(root, repo, token="", branch="main"):
     return True
 
 
+def update_desktop_copy(app_dir, repo, token="", branch="main"):
+    """Desktop app: keep the newest Ark in app_dir, swapped in whole so a broken download never mixes versions."""
+    app_dir = Path(app_dir)
+    sha = json.load(_api(f"https://api.github.com/repos/{repo}/commits/{branch}", token))["sha"]
+    have = (app_dir / ".ark_version").read_text().strip() if (app_dir / ".ark_version").exists() else ""
+    if have == sha:
+        print("Ark is up to date.")
+        return False
+    nxt, old = app_dir.with_name(app_dir.name + ".next"), app_dir.with_name(app_dir.name + ".old")
+    shutil.rmtree(nxt, ignore_errors=True)
+    nxt.mkdir(parents=True)
+    update_code(nxt, repo, token, branch)
+    shutil.rmtree(old, ignore_errors=True)
+    if app_dir.exists():
+        app_dir.replace(old)
+    nxt.replace(app_dir)
+    shutil.rmtree(old, ignore_errors=True)
+    print("The new version starts when Ark restarts (in a moment, once nothing is downloading).")
+    return True
+
+
+def library_profile(setting=None, path=None):
+    """Resolve ARK_AUTO_LIBRARY; "auto" sizes the library to the drive it lives on."""
+    setting = setting or config.AUTO_LIBRARY
+    if setting != "auto":
+        return setting
+    path = Path(path or config.ZIM_DIR)
+    while not path.exists() and path != path.parent:
+        path = path.parent
+    total = shutil.disk_usage(path).total
+    # full ≈ 245 GB + other languages' Wikipedias + maps + vault; standard ≈ 113 GB
+    return "full" if total >= 450e9 else "standard" if total >= 200e9 else "essential"
+
+
 class Updater:
     def __init__(self, app):
         self.app = app
@@ -115,7 +149,7 @@ class Updater:
         self._wake = threading.Event()
 
     def status(self):
-        return dict(self.state, library_profile=config.AUTO_LIBRARY, every_hours=config.UPDATE_HOURS)
+        return dict(self.state, library_profile=library_profile(), every_hours=config.UPDATE_HOURS)
 
     def start(self):
         if self.state["enabled"]:
@@ -152,7 +186,9 @@ class Updater:
         print(f"== Checking for Ark updates ({datetime.now():%Y-%m-%d %H:%M})")
         try:
             if getattr(sys, "frozen", False):
-                print("Desktop app: new versions of Ark come as a new .exe/.dmg download.")
+                # desktop app: keep the newest Ark in data/app; the app starts from it next time
+                if update_desktop_copy(config.DATA_DIR / "app", config.REPO, config.GITHUB_TOKEN):
+                    self.state["restart_pending"] = True
             elif update_code(config.ROOT, config.REPO, config.GITHUB_TOKEN):
                 self.state["restart_pending"] = True
         except Exception as e:
@@ -160,20 +196,28 @@ class Updater:
             print(f"Could not update Ark's code: {e}")
             if "404" in str(e) or "401" in str(e):
                 print("  (The repository is private: set ARK_GITHUB_TOKEN, or install Ark with git clone.)")
+        if config.AUTO_AI != "off" and not config.LLM_COMMAND:
+            print("== Noah (the AI helper)")
+            try:
+                ai_setup.ensure(log=print)
+            except Exception as e:
+                problems.append("noah")
+                print(f"Noah: {e}")
         print("== Software Vault essentials")
         try:
             self.app.jobs.fetch_missing_essentials()
         except Exception as e:
             problems.append("vault")
             print(f"Vault: {e}")
-        if config.AUTO_LIBRARY != "off":
-            print(f"== Library ({config.AUTO_LIBRARY} profile)")
+        profile = library_profile()
+        if profile != "off":
+            print(f"== Library ({profile} profile" + (", sized to this drive)" if config.AUTO_LIBRARY == "auto" else ")"))
             try:
                 sys.path.insert(0, str(config.ROOT / "scripts"))
                 import download_content
                 download_content.ZIM_DIR = config.ZIM_DIR
                 download_content.MODEL_DIR = config.DATA_DIR / "models"
-                if download_content.sync(config.AUTO_LIBRARY, library=self.app.library):
+                if download_content.sync(profile, library=self.app.library):
                     problems.append("library")
             except Exception as e:
                 problems.append("library")
@@ -192,11 +236,11 @@ class Updater:
             except Exception as e:
                 problems.append("translations")
                 print(f"Translations: {e}")
-            if config.AUTO_LIBRARY != "off":
+            if profile != "off":
                 try:
                     import download_content
                     names = ["es", "fr", "pt", "de", "zh", "ar", "hi", "ru", "vi"] if langs == ["all"] else langs
-                    kind = "mini" if config.AUTO_LIBRARY == "essential" else "nopic"
+                    kind = "mini" if profile == "essential" else "nopic"
                     download_content.sync(None, extra=[f"wikipedia_{l}_all_{kind}" for l in names], library=self.app.library)
                 except Exception as e:
                     print(f"Wikipedia in other languages: {e}")
@@ -232,6 +276,17 @@ class Updater:
             except (Exception, SystemExit) as e:
                 problems.append("drugs")
                 print(f"Drug Reference: {e}")
+        dic = config.DATA_DIR / "dictionary.sqlite"
+        if config.AUTO_DICTIONARY != "off" and (not dic.exists() or time.time() - dic.stat().st_mtime > 90 * 86400):
+            print("== Dictionary (Wiktionary, every 90 days)")
+            try:
+                sys.path.insert(0, str(config.ROOT / "scripts"))
+                import dictionary as dict_script
+                dict_script.DATA, dict_script.RAW, dict_script.OUT = config.DATA_DIR, config.DATA_DIR / "dictionary-raw", dic
+                dict_script.update(type("A", (), dict(clean=True))())
+            except (Exception, SystemExit) as e:
+                problems.append("dictionary")
+                print(f"Dictionary: {e}")
         self.state["last_result"] = ("Everything is up to date." if not problems
                                      else "Finished with problems: " + ", ".join(problems) + " (see log)")
         if self.state["restart_pending"]:
@@ -262,5 +317,11 @@ class Updater:
         def go():
             while self.app.jobs.running or self.app.model.active:
                 time.sleep(5)
+            if getattr(sys, "frozen", False):  # desktop app: start the new version, then leave
+                self.app.model.stop()
+                env = dict(os.environ, ARK_RESTART_DELAY="2", ARK_NO_BROWSER="1", ARK_PORT=str(config.PORT_IN_USE or ""))
+                env.pop("ARK_ROOT", None); env.pop("ARK_CONTENT_DIR", None); env.pop("ARK_WEB_DIR", None)
+                subprocess.Popen([sys.executable], env=env, close_fds=True)
+                os._exit(0)
             os._exit(RESTART_EXIT_CODE)
         threading.Thread(target=go, daemon=True).start()

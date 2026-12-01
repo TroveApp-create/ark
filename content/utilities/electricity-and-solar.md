@@ -59,11 +59,15 @@ Double the distance → go up a size or two. Use 24 V or 48 V for bigger systems
 - Run generators **outdoors, far from windows** — carbon monoxide kills.
 - Test that a wire is dead with a tester **before** touching it, and test the tester on a known live circuit first.
 
+For battery types, wiring battery banks in series and parallel, building a 12 V power box, packs from salvaged cells, and charging, see *Batteries and Power Banks*.
+
 ## Other power sources
 
 - **Car:** an idling car charges its 12 V battery (60–100 A alternator). Use a 12 V inverter on the battery for small loads; run the engine periodically. Never run it in a closed garage.
 - **Small wind and micro-hydro:** hydro gives power day and night if you have a stream with a drop; even a small flow and a few meters of drop can run lights.
 - **Bicycle generator:** a fit person produces about 50–100 W — enough to charge phones and batteries, not to run a house.
+
+For building wind turbines, micro-hydro, pedal generators and using engine generators safely, see *Power Generation*.
 
 ## Saving power
 

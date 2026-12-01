@@ -1,0 +1,14 @@
+[Unit]
+Description=Put Ark's data on the data drive (finds, mounts and links it)
+After=local-fs.target systemd-udev-settle.service
+Before=ark.service
+
+[Service]
+Type=oneshot
+Environment=ARK_USER=ark
+ExecStart=/bin/bash /opt/ark/scripts/setup_storage.sh
+RemainAfterExit=yes
+TimeoutStartSec=600
+
+[Install]
+WantedBy=multi-user.target
