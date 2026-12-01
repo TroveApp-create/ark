@@ -83,7 +83,7 @@ laptop run once: `python3 scripts/autostart.py install` (Windows:
 `py scripts\autostart.py install`). Ark then runs quietly in the background —
 open http://localhost:8000 any time. `autostart.py remove` undoes it.
 
-## Desktop apps: Windows .exe and Mac .dmg
+## Desktop app: Windows .exe
 
 The easiest way to run Ark on a computer — nothing to install, no Python:
 
@@ -92,17 +92,17 @@ The easiest way to run Ark on a computer — nothing to install, no Python:
   **⏻ Quit Ark** at the top of the page) to stop. The first time, Windows may say
   "Windows protected your PC": click **More info → Run anyway** (the app isn't
   signed with a paid certificate).
-- **Mac:** open `Ark-…-mac-apple-silicon.dmg` (M1–M4 Macs) or `…-mac-intel.dmg`,
-  drag **Ark** to Applications, then **right-click → Open** the first time
-  (unsigned app). Use **⏻ Quit Ark** at the top of the page to stop it.
+- **Mac:** there's no Mac app download; run Ark with `start.command` (see
+  "Run it on a laptop" below).
 
 Everything is inside the app: all guides, pictures, languages, maps viewer,
 drug reference, School. Downloads (Wikipedia, maps, Software Vault, books)
 are saved in an **Ark** folder in your home folder and kept up to date
-automatically whenever you're online. A new version of the app itself comes as
-a new download.
+automatically whenever you're online — and so is Ark itself: new guides, games
+and features download in the background and the app restarts into them.
 
-**Get them:** GitHub → **Actions** → **Build desktop apps** → latest run →
+**Get it:** the `download-windows` branch on GitHub always holds the newest
+`.exe`, or GitHub → **Actions** → **Build desktop app** → latest run →
 *Artifacts*. (Maintainers: run the workflow, or push a `v…` tag.)
 
 ## Run it on a laptop (Windows, Mac, Linux)
