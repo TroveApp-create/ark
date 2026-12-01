@@ -172,6 +172,8 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/updates/run":
             self.app.updater.run_now()
             return self.send_json({"ok": True, "enabled": self.app.updater.state["enabled"]})
+        if url.path == "/api/chat":
+            return self.chat()
         if url.path.startswith("/api/games/"):
             return self.games_post(url.path[11:])
         if url.path != "/api/vault/download":
@@ -304,6 +306,60 @@ class Handler(BaseHTTPRequestHandler):
             event("done", "")
         except (OSError, RuntimeError):
             event("error", "Noah (the AI helper) is off. The search results above still work.")
+
+    def chat(self):
+        """Ask Noah: a multi-turn chat. Each message is searched in the library; Server-Sent Events back."""
+        try:
+            body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 60000)) or b"{}")
+            msgs = [m for m in body.get("messages") or [] if isinstance(m, dict) and m.get("role") in ("user", "assistant")
+                    and isinstance(m.get("content"), str)]
+        except (ValueError, AttributeError):
+            return self.send_json({"error": "bad request"}, 400)
+        lang = body.get("lang") if body.get("lang") in LANGS else "en"
+        if not msgs or msgs[-1]["role"] != "user" or not msgs[-1]["content"].strip():
+            return self.send_json({"error": "send a question"}, 400)
+        question = msgs[-1]["content"].strip()[:1000]
+        # short follow-ups ("and for children?") are searched together with the previous question
+        earlier = [m["content"] for m in msgs[:-1] if m["role"] == "user"]
+        query = question if len(question.split()) >= 5 or not earlier else f"{earlier[-1][:200]} {question}"
+        history, used = [], 0
+        for m in reversed(msgs[:-1]):
+            text = m["content"].strip()[:600]
+            if used + len(text) > config.LLM_CHAT_HISTORY_CHARS:
+                break
+            history.insert(0, {"role": m["role"], "content": text})
+            used += len(text)
+        while history and history[0]["role"] != "user":  # chat templates expect user/assistant pairs
+            history.pop(0)
+        merged = []
+        for m in history:  # merge accidental repeats of the same role
+            if merged and merged[-1]["role"] == m["role"]:
+                merged[-1]["content"] += "\n" + m["content"]
+            else:
+                merged.append(m)
+        if merged and merged[-1]["role"] == "user":
+            merged.pop()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+
+        def event(name, data):
+            self.wfile.write(f"event: {name}\ndata: {json.dumps(data)}\n\n".encode())
+            self.wfile.flush()
+
+        try:
+            res = self.app.search(query[:300], lang)
+            passages = self.app.passages_for(res, config.LLM_CONTEXT_PASSAGES)
+            event("sources", [{"title": p["title"], "url": p["url"], "source_title": p["source_title"]} for p in passages])
+            messages = ai.build_chat_messages(merged, question, passages, lang)
+            for kind, chunk in self.app.model.run(messages, config.LLM_CHAT_MAX_TOKENS):
+                event(kind, chunk)
+            event("done", "")
+        except (BrokenPipeError, ConnectionResetError):
+            return
+        except (OSError, RuntimeError):
+            event("error", "Noah isn't running on this Ark right now. The library search below still works.")
 
     # ---- games: shared leaderboards and local multiplayer rooms -----------
     def games_post(self, action):
@@ -447,7 +503,7 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_bytes(target.read_bytes(), ctype, cache=cache)
 
     def static(self, path):
-        if path == "/" or path.startswith(("/guide/", "/school", "/section/", "/library", "/books", "/software", "/drugs", "/updates", "/emergency", "/maps", "/dictionary")) \
+        if path == "/" or path.startswith(("/guide/", "/school", "/section/", "/library", "/books", "/software", "/drugs", "/updates", "/emergency", "/maps", "/dictionary", "/noah")) \
                 or path == "/games" or path.startswith("/games/"):
             path = "/index.html"  # single-page app routes
         target = (config.WEB_DIR / path.lstrip("/")).resolve()

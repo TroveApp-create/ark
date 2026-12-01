@@ -349,6 +349,23 @@ class ArkTest(unittest.TestCase):
         self.assertEqual(r["handbook"][0]["source"], "dictionary")
         self.assertTrue(self.json("/api/dict/info")["available"])
 
+    def test_chat_with_noah_streams_sources_and_answer(self):
+        msgs = [{"role": "user", "content": "how do I purify water?"},
+                {"role": "assistant", "content": "Boil it."},
+                {"role": "user", "content": "with bleach?"}]  # short follow-up: searched with the earlier question
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=60)
+        c.request("POST", "/api/chat", json.dumps({"messages": msgs, "lang": "en"}), {"Content-Type": "application/json"})
+        r = c.getresponse()
+        self.assertEqual(r.getheader("Content-Type"), "text/event-stream")
+        text = r.read().decode()
+        c.close()
+        sources = json.loads(text.split("event: sources\ndata: ")[1].split("\n")[0])
+        self.assertTrue(any("water" in s["url"] for s in sources), sources)
+        self.assertIn("event: token", text)
+        self.assertIn("event: done", text)
+        self.assertEqual(self.post("/api/chat", {"messages": [{"role": "assistant", "content": "hi"}]})[0], 400)
+        self.assertEqual(self.get("/noah")[0], 200)
+
     def test_game_leaderboard(self):
         for name, sc in (("Ann", 50), ("Bo<b>", 120), ("Cy", 80)):
             status, res = self.post("/api/games/score", {"game": "unit-test", "name": name, "score": sc})

@@ -22,6 +22,9 @@ a school curriculum for kids. No internet, no app to install, no accounts.
 - **Software Vault**: offline GPS apps and maps, operating systems to rebuild a
   PC or this Pi, bootable-USB and rescue tools, everyday programs, and Android
   apps — every file fingerprinted, checked weekly, and repairable.
+- **Ask Noah**: a chat with Noah, the AI helper running on the Ark itself. It looks
+  up every question in the library and cites sources; when the library doesn't cover
+  something it says it's answering from general knowledge.
 - **Dictionary** (downloaded once, ~450 MB): 800,000+ English words from Wiktionary with
   meanings, examples and translations into all 10 languages. Type a word in any of
   them ("perro", "собака", "狗"), a form ("geese"), a misspelling, or a meaning

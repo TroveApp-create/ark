@@ -14,7 +14,8 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        assert body["stream"] and "Sources:" in body["messages"][1]["content"]
+        assert body["stream"] and "Sources:" in body["messages"][-1]["content"]
+        assert [m["role"] for m in body["messages"][1:]] in (["user"], ["user", "assistant", "user"], ["user", "assistant"] * 2 + ["user"])
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()

@@ -17,6 +17,7 @@
   var GUIDES = null;
 
   var SECTIONS = [
+    { id: "noah", icon: "💬", name: "Ask Noah", desc: "Chat with Noah, the AI helper on this Ark — it looks things up in the library for you", href: "/noah" },
     { id: "survival", icon: "🔥", name: T("Survival"), desc: T("Fire, shelter, water, food, knots, navigation") },
     { id: "medical", icon: "🩹", name: T("First Aid & Health"), desc: T("Bleeding, CPR, burns, illness, sanitation, medicines") },
     { id: "drugs", icon: "💊", name: T("Drug Reference"), desc: T("Official labels for thousands of medicines: doses, warnings, interactions"), href: "/drugs" },
@@ -68,6 +69,7 @@
     window.scrollTo(0, 0);
     if (window.ArkGames) ArkGames.stop();
     if (p === "/games" || p.indexOf("/games/") === 0) return showGames(p.slice(7));
+    if (p === "/noah") return showNoah();
     if (p === "/dictionary") return showDictionary(new URLSearchParams(location.search).get("w") || "");
     if (q) { qInput.value = q; return search(q); }
     if (p.indexOf("/guide/") === 0) return showGuide(decodeURIComponent(p.slice(7)));
@@ -83,6 +85,70 @@
     if (p.indexOf("/drugs/") === 0) return showDrug(p.slice(7));
     if (p === "/software") return showSoftware();
     return showHome();
+  }
+
+  // ---------- Ask Noah (chat) ----------
+  function showNoah() {
+    document.title = "Ask Noah — Ark";
+    var convo = [];
+    try { convo = JSON.parse(sessionStorage.getItem("ark-noah") || "[]"); } catch (e) { convo = []; }
+    view.innerHTML = '<div class="chat"><h1>💬 Ask Noah</h1><p class="meta">Noah is a small AI running on this Ark. For every question it searches the library and cites what it finds; when the library doesn\'t cover something it says it is answering from general knowledge. It can make mistakes — check the sources, and never rely on it alone for doses or dangerous work.</p>' +
+      '<div id="noah-off"></div><div id="chat-log"></div><form id="chat-form"><textarea id="chat-in" rows="2" placeholder="Ask anything — or just talk. Enter to send, Shift+Enter for a new line."></textarea>' +
+      '<div class="g-row" style="justify-content:space-between"><button type="button" id="chat-new" class="secondary">New conversation</button><button id="chat-send">Send</button></div></form></div>';
+    var log = document.getElementById("chat-log"), input = document.getElementById("chat-in"), form = document.getElementById("chat-form"), busy = false;
+    fetch("/api/status").then(function (r) { return r.json(); }).then(function (st) {
+      if (!st.ai) document.getElementById("noah-off").innerHTML = '<blockquote class="note">Noah isn\'t set up on this Ark yet (it needs a local AI model — see the README). Your questions will still search the library.</blockquote>';
+    }).catch(function () {});
+    function save() { try { sessionStorage.setItem("ark-noah", JSON.stringify(convo.slice(-30))); } catch (e) { /* storage full */ } }
+    function bubble(m) {
+      var d = document.createElement("div");
+      d.className = "msg " + (m.role === "user" ? "user" : "noah");
+      d.innerHTML = (m.role === "user" ? "" : '<div class="who">Noah</div>') + '<div class="txt"></div>' + (m.sources && m.sources.length ? '<div class="srcs">Sources: ' + m.sources.map(function (x, i) { return "[" + (i + 1) + '] <a href="' + esc(x.url) + '">' + esc(x.title) + "</a>"; }).join(" · ") + "</div>" : "");
+      d.querySelector(".txt").textContent = m.content;
+      log.appendChild(d);
+      return d;
+    }
+    function render() { log.innerHTML = ""; if (!convo.length) log.innerHTML = '<p class="meta">Try: “How do I make water safe to drink?”, “What is this rash?”, “I feel scared and alone.”, “Explain how a solar panel works.”</p>'; convo.forEach(bubble); }
+    render();
+    function send(text) {
+      if (busy || !text.trim()) return;
+      busy = true;
+      if (!convo.length) log.innerHTML = "";
+      convo.push({ role: "user", content: text.trim() }); bubble(convo[convo.length - 1]);
+      var reply = { role: "assistant", content: "", sources: [] }, el = bubble(reply), txt = el.querySelector(".txt");
+      txt.textContent = "Thinking…"; el.scrollIntoView({ block: "end" });
+      var history = convo.map(function (m) { return { role: m.role, content: m.content }; });
+      fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: history, lang: arkLang() }) }).then(function (r) {
+        if (!r.ok || !r.body) throw new Error("bad response");
+        var reader = r.body.getReader(), dec = new TextDecoder(), buf = "";
+        function handle(evt, data) {
+          if (evt === "sources") { reply.sources = data; var s = el.querySelector(".srcs"); if (!s && data.length) { s = document.createElement("div"); s.className = "srcs"; el.appendChild(s); }
+            if (s) s.innerHTML = "Sources: " + data.map(function (x, i) { return "[" + (i + 1) + '] <a href="' + esc(x.url) + '">' + esc(x.title) + "</a>"; }).join(" · "); }
+          else if (evt === "status") txt.textContent = data;
+          else if (evt === "token") { if (!reply.content) txt.textContent = ""; reply.content += data; txt.textContent = reply.content; }
+          else if (evt === "error") { reply.content = reply.content || data; txt.textContent = reply.content; }
+        }
+        function pump() {
+          return reader.read().then(function (x) {
+            if (x.done) return;
+            buf += dec.decode(x.value, { stream: true });
+            var parts = buf.split("\n\n"); buf = parts.pop();
+            parts.forEach(function (p) {
+              var evt = "message", data = "";
+              p.split("\n").forEach(function (line) { if (line.indexOf("event: ") === 0) evt = line.slice(7); else if (line.indexOf("data: ") === 0) data += line.slice(6); });
+              try { handle(evt, JSON.parse(data)); } catch (e) { /* ignore */ }
+            });
+            return pump();
+          });
+        }
+        return pump();
+      }).catch(function () { if (!reply.content) { reply.content = "Noah couldn't be reached. Is Ark still running?"; txt.textContent = reply.content; } })
+        .then(function () { if (!reply.content) reply.content = "(no answer)"; convo.push(reply); save(); busy = false; input.focus(); });
+    }
+    form.onsubmit = function (e) { e.preventDefault(); var t = input.value; input.value = ""; send(t); };
+    input.onkeydown = function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.onsubmit(e); } };
+    document.getElementById("chat-new").onclick = function () { convo = []; save(); render(); input.focus(); };
+    input.focus();
   }
 
   // ---------- Dictionary ----------

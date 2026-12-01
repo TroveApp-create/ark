@@ -22,6 +22,11 @@ the owner intends to make it public in GitHub Settings — this session could no
   soldering, local network/intranet), vehicles (maintenance, tire change, engines/transmissions),
   home & crafts — new `home` section tile in `web/app.js` (making clothes, making shoes, making
   drinks, cleaning/soap/laundry, telling time).
+- **Ask Noah (chat):** `/noah` page (web/app.js `showNoah`), `POST /api/chat` (ark/server.py `chat()`):
+  each message is searched in the library (short follow-ups are searched together with the previous
+  question), history is trimmed to `ARK_LLM_CHAT_HISTORY_CHARS`, and `ai.CHAT_SYSTEM_PROMPT` lets Noah
+  reason from sources or answer from general knowledge when it says so — never inventing safety-critical
+  numbers. Conversation kept in sessionStorage.
 - **Dictionary:** `scripts/dictionary.py` (kaikki.org English Wiktionary → `data/dictionary.sqlite`,
   ~810k entries, 443 MB; translations are read from both top-level and per-sense `translations`),
   `ark/dictionary.py` (word → form → reverse translation in the user's language → FTS meaning search →
@@ -49,7 +54,7 @@ the owner intends to make it public in GitHub Settings — this session could no
   PyInstaller (`desktop/`), built by `.github/workflows/build-desktop.yml`, which also saves each app
   to a `download-<platform>` branch. Native Apple Silicon Mac build keeps getting cancelled for lack
   of GitHub macOS arm64 capacity; the Intel .dmg works on all Macs via Rosetta.
-- Tests: `python3 -m unittest tests.test_ark` (33 tests, all passing).
+- Tests: `python3 -m unittest tests.test_ark` (34 tests, all passing).
 
 ## Conventions
 - One guide at a time: diagrams (draw with `tools/diagrams/svg.py`, render-check them), very
@@ -60,12 +65,9 @@ the owner intends to make it public in GitHub Settings — this session could no
 - No injuring traps or weapon content beyond what's already there; keep safety warnings short and practical.
 
 ## Queue (in order) — next up
-Done this session: items 1–11 (all the guides above), 12 (Games) and 13 (Dictionary).
+Done this session: all queued items — guides 1–11, 12 (Games), 13 (Dictionary), 14 (Ask Noah).
 
-14. "Ask Noah" AI section: its own page/tile where people chat with Noah (multi-turn). Noah
-    searches the library for each question and answers from what it finds, citing sources; it
-    may reason about what things are (not only exact matches), and when the library has no exact
-    answer it may answer generally from its own knowledge, clearly saying so (no invented doses).
-    Hooks: `/api/ask` in `ark/server.py` (`ask()`), `ai.build_messages` / `SYSTEM_PROMPT` in `ark/ai.py`.
+Nothing queued. Ideas: translate the new guides' UI strings (Games/Dictionary/Noah tiles are English-only),
+more guides, more games.
 
 Dropped: the native Apple Silicon Mac build — the owner is happy with Windows and the Raspberry Pi.

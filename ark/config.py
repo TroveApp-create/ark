@@ -29,6 +29,9 @@ RESULTS_PER_SOURCE = int(_env("RESULTS_PER_SOURCE", "5"))
 # Local LLM (llama.cpp `llama-server`, OpenAI-compatible). Optional.
 LLM_URL = _env("LLM_URL", "http://127.0.0.1:8081")
 LLM_MAX_TOKENS = int(_env("LLM_MAX_TOKENS", "350"))
+LLM_CHAT_MAX_TOKENS = int(_env("LLM_CHAT_MAX_TOKENS", "500"))
+# How much earlier conversation Noah sees in the chat (characters; small models have small context windows).
+LLM_CHAT_HISTORY_CHARS = int(_env("LLM_CHAT_HISTORY_CHARS", "1500"))
 LLM_CONTEXT_PASSAGES = int(_env("LLM_CONTEXT_PASSAGES", "4"))
 LLM_PASSAGE_CHARS = int(_env("LLM_PASSAGE_CHARS", "700"))
 

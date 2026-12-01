@@ -27,6 +27,22 @@ SYSTEM_PROMPT = (
 )
 
 
+CHAT_SYSTEM_PROMPT = (
+    "You are Noah, the helper inside Ark, an offline library for hard times. You are a small AI model "
+    "running on this device, talking with someone who may have no internet, doctor or expert nearby. "
+    "Be calm, warm, honest and practical; treat them as a capable adult; keep answers short (a few short "
+    "paragraphs or steps) and continue the conversation naturally. "
+    "Each message comes with numbered sources found in Ark's library. When they answer the question, use them "
+    "and cite them like [1]. If they only partly answer it, say what they cover, and you may reason from them "
+    "about what something is or how it likely works. If the sources don't answer it, you may answer from your "
+    "own general knowledge, but begin that part with \"From general knowledge (not from Ark's library):\" and "
+    "say how sure you are. Never invent medicine doses, drug interactions, electrical ratings, load limits or "
+    "other safety-critical numbers: give such numbers only when they appear in the sources, otherwise tell the "
+    "person to check the Drug Reference or the relevant guide. For medical, electrical, chemical or structural "
+    "danger, state the risk first. If someone sounds frightened, grieving or alone, start with a few gentle, "
+    "honest words of support and one practical next step."
+)
+
 LANG_NAMES = {"es": "Spanish", "fr": "French", "pt": "Portuguese", "de": "German", "zh": "Chinese",
               "ar": "Arabic", "hi": "Hindi", "ru": "Russian", "vi": "Vietnamese"}
 
@@ -40,6 +56,19 @@ def build_messages(question, passages, lang="en"):
     system = SYSTEM_PROMPT + (f" Write your answer in {LANG_NAMES[lang]}." if lang in LANG_NAMES else "")
     return [{"role": "system", "content": system},
             {"role": "user", "content": user}]
+
+
+def build_chat_messages(history, question, passages, lang="en"):
+    """history: earlier turns [{"role": "user"|"assistant", "content": str}] (already trimmed)."""
+    blocks = []
+    for i, p in enumerate(passages, 1):
+        text = (p.get("text") or "")[: config.LLM_PASSAGE_CHARS]
+        blocks.append(f"[{i}] {p['title']} ({p['source_title']})\n{text}")
+    src = "Sources:\n\n" + ("\n\n".join(blocks) if blocks else "(nothing in the library matched)")
+    system = CHAT_SYSTEM_PROMPT + (f" Always reply in {LANG_NAMES[lang]}." if lang in LANG_NAMES else "")
+    turns = [{"role": t["role"], "content": t["content"]} for t in history]
+    return [{"role": "system", "content": system}, *turns,
+            {"role": "user", "content": f"{src}\n\nMessage: {question}"}]
 
 
 def _conn(timeout):
@@ -127,13 +156,17 @@ class ModelManager:
 
     def answer(self, question, passages, lang="en"):
         """Yield ("status", msg) while loading, then ("token", text) chunks."""
+        return self.run(build_messages(question, passages, lang))
+
+    def run(self, messages, max_tokens=None):
+        """Stream any chat: ("status", msg) while loading, then ("token", text) chunks."""
         self.active += 1
         try:
             if not available():
                 yield ("status", "Waking Noah up (takes a few seconds)…")
                 if not self.ensure_running():
                     raise RuntimeError("AI model could not start")
-            for chunk in stream_answer(question, passages, lang):
+            for chunk in stream_messages(messages, max_tokens):
                 self.last_used = time.monotonic()
                 yield ("token", chunk)
         finally:
@@ -143,10 +176,15 @@ class ModelManager:
 
 def stream_answer(question, passages, lang="en"):
     """Yield text chunks from the model."""
+    return stream_messages(build_messages(question, passages, lang))
+
+
+def stream_messages(messages, max_tokens=None):
+    """Yield text chunks from the model for a list of chat messages."""
     body = json.dumps({
-        "messages": build_messages(question, passages, lang),
+        "messages": messages,
         "stream": True,
-        "max_tokens": config.LLM_MAX_TOKENS,
+        "max_tokens": max_tokens or config.LLM_MAX_TOKENS,
         "temperature": 0.2,
         "cache_prompt": True,
     })
