@@ -19,7 +19,7 @@ Ark on a Raspberry Pi **is already a network**: it makes a Wi-Fi network called 
 
 - **How many people?** The Pi's built-in Wi-Fi handles about **10–20 devices** comfortably, within about 20–30 m (indoors, through a wall or two).
 - **More people or more range:** connect the Pi by **Ethernet** to a router or access point's LAN port (see below), and let the router's Wi-Fi serve everyone. Look up the Pi's address in the router's list of connected devices and use `http://<that address>`.
-- **Ark on a laptop or PC:** run Ark, connect the computer to any Wi-Fi or router, and others on the same network open `http://<the computer's address>:8000`. (On Windows find the address with `ipconfig`; on Mac/Linux with `ip addr` or in network settings. Allow Ark through the firewall when asked.)
+- **Ark on a laptop or PC:** run Ark, connect the computer to any Wi-Fi or router, and others on the same network open `http://<the computer's address>:8000`. (On Windows find the address with `ipconfig`; on Mac/Linux with `ip addr` or in network settings. Allow Ark through the firewall when asked.) The **Windows and Mac desktop apps** only answer on the computer itself by default, for privacy: to share them, set the environment variable `ARK_HOST` to `0.0.0.0` before starting the app (or run Ark from `start.bat` / `start.sh`, which share on the network already).
 - **Games and leaderboards:** Ark's multiplayer games run inside the browser and talk only to the Ark server on your network — everyone connected to the same Ark plays together, with no internet.
 
 ## Setting up a router with no internet

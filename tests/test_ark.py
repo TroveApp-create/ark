@@ -1,6 +1,7 @@
 """End-to-end tests: real server, real ZIM file, mock LLM.  python3 -m unittest -v"""
 import http.client
 import json
+import re
 import os
 import socket
 import subprocess
@@ -314,6 +315,59 @@ class ArkTest(unittest.TestCase):
         for l in langs[1:]:
             block = js.split(f"    {l}: [")[1].split("]")[0]
             self.assertEqual(len(_re.findall(r'"(?:[^"\\]|\\.)*"', block)), n_keys, l)
+
+    def post(self, path, obj):
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
+        c.request("POST", path, json.dumps(obj), {"Content-Type": "application/json"})
+        r = c.getresponse()
+        body = json.loads(r.read() or b"{}")
+        c.close()
+        return r.status, body
+
+    def test_game_leaderboard(self):
+        for name, sc in (("Ann", 50), ("Bo<b>", 120), ("Cy", 80)):
+            status, res = self.post("/api/games/score", {"game": "unit-test", "name": name, "score": sc})
+            self.assertEqual(status, 200)
+        self.assertEqual(res["rank"], 2)
+        top = self.json("/api/games/scores?game=unit-test")
+        self.assertEqual([e["score"] for e in top], [120, 80, 50])
+        self.assertEqual(top[0]["name"], "Bob")  # markup stripped from names
+        self.post("/api/games/score", {"game": "unit-fast", "name": "A", "score": 30, "lower": True})
+        status, res = self.post("/api/games/score", {"game": "unit-fast", "name": "B", "score": 20, "lower": True})
+        self.assertEqual(res["rank"], 1)  # lower-is-better games keep the smallest first
+        self.assertEqual(self.post("/api/games/score", {"game": "../x", "name": "A", "score": 1})[0], 400)
+        self.assertEqual(self.post("/api/games/score", {"game": "ok", "name": "A", "score": "lots"})[0], 400)
+
+    def test_game_rooms_relay_messages(self):
+        status, host = self.post("/api/games/create", {"game": "unit-board", "name": "Host"})
+        self.assertEqual((status, host["seat"]), (200, 0))
+        self.assertEqual(len(self.json("/api/games/rooms?game=unit-board")), 1)
+        status, guest = self.post("/api/games/join", {"room": host["room"], "name": "Guest"})
+        self.assertEqual((status, guest["seat"], len(guest["players"])), (200, 1, 2))
+        self.assertEqual(self.json("/api/games/rooms?game=unit-board"), [])  # full rooms are not listed
+        self.assertEqual(self.post("/api/games/join", {"room": host["room"], "name": "Late"})[0], 400)
+        self.assertEqual(self.post("/api/games/send", {"room": host["room"], "token": "wrong", "data": {}})[0], 404)
+        self.post("/api/games/send", {"room": host["room"], "token": host["token"], "data": {"move": 0}})
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        c.request("GET", f"/api/games/events?room={host['room']}&token={guest['token']}")
+        r = c.getresponse()
+        self.assertEqual(r.getheader("Content-Type"), "text/event-stream")
+        seen = []
+        while not any('"move": 0' in l for l in seen):
+            seen.append(r.fp.readline().decode())
+        c.close()
+        self.assertTrue(any('"from": 0' in l for l in seen))
+
+    def test_games_page_and_scripts_are_served(self):
+        status, _, body = self.get("/games/chess")
+        self.assertEqual(status, 200)
+        self.assertIn(b"<main", body)  # single-page app shell
+        status, _, body = self.get("/g/kit.js")
+        self.assertEqual(status, 200)
+        ids = re.findall(r'\{ id: "([a-z]+)"', body.decode())
+        self.assertGreaterEqual(len(ids), 25)
+        for gid in ids:
+            self.assertEqual(self.get(f"/g/{gid}.js")[0], 200, gid)
 
     def test_ai_starts_on_demand_streams_and_stops_when_idle(self):
         status, _, body = self.get("/api/ask?q=how+to+purify+water")

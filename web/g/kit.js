@@ -351,7 +351,7 @@
           flip: mode.mode === "lan" && seat === 1, last: last, mode: mode.mode });
       }
       if (net) net.on(function (m) {
-        if (m.type === "msg" && m.from !== seat && m.data && m.data.move) play(m.data.move, true);
+        if (m.type === "msg" && m.from !== seat && m.data && m.data.move != null) play(m.data.move, true);
         if (m.type === "players" && m.players.some(function (p) { return !p.online; }) && !done) api.status("⚠️ The other player left.");
         if (m.type === "gone") api.status("⚠️ The game room closed.");
       });

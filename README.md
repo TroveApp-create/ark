@@ -22,6 +22,9 @@ a school curriculum for kids. No internet, no app to install, no accounts.
 - **Software Vault**: offline GPS apps and maps, operating systems to rebuild a
   PC or this Pi, bootable-USB and rescue tools, everyday programs, and Android
   apps — every file fingerprinted, checked weekly, and repairable.
+- **Games** (included): 28 original offline games — arcade, puzzles, Solitaire and
+  board games (chess, checkers, and more) — with high scores shared by everyone on
+  the same Ark, and 📶 multiplayer over the Wi-Fi with no internet.
 - **School** (included): lessons with answer keys in **Math, English, Science,
   and History**, plus an endless math practice game.
 - **Library** (downloaded once): Wikipedia, WikiHow, iFixit, MDWiki and WikEM
@@ -303,6 +306,31 @@ fixes damaged bits, not a dead drive.
 **Copyright.** The built-in lists are public-domain books and free/open-source
 software. archive.org also hosts copyrighted material; when you add your own
 items, stick to things you have the right to keep.
+
+## Games
+
+Open **🎮 Games** on the home page. Everything runs in the browser and works
+offline; scores go to a leaderboard on the Ark itself (`data/games/scores.json`),
+shared by every phone and laptop connected to it.
+
+- **Arcade:** Rubble (falling pieces of 3–5 blocks), Serpent, Courier (delivery
+  driving), Wall Breaker, Paddle Duel, Rock Field, Updraft, Type Fast.
+- **Puzzle:** Block Fit, Merge, Mines, Sudoku, Slide Puzzle, Lanterns, Memory
+  Match, Echo, Picture Logic, Code Breaker, Math Race.
+- **Cards:** Solitaire. **Board:** Chess, Checkers, Four in a Row, Noughts &
+  Crosses, Reversi, Dots & Boxes, Mancala, Sea Battle — each against the
+  computer (3 levels), two people on one device, or over the Wi-Fi.
+
+**Playing together (📶):** everyone joins the same Ark (its Wi-Fi, or the same
+network as the computer running it), opens the game and picks *With others on
+this Wi-Fi*; one person starts a game, the others tap *Join*. The Ark server
+relays the moves (`ark/games.py`); nothing leaves the local network. The
+Windows/Mac apps only accept connections from their own computer unless you set
+`ARK_HOST=0.0.0.0`.
+
+Games live in `web/g/<id>.js` and share `web/g/kit.js` (controls, leaderboards,
+the Wi-Fi lobby and a turn-based board-game framework with an alpha-beta search
+for computer players).
 
 ## Using it
 

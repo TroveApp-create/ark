@@ -97,7 +97,7 @@ ArkGames.register("serpent", { start: function (api) {
     });
     function newRound() {
       state = { snakes: players.map(function (p, i) { return { body: starts[i].map(function (c) { return c.slice(); }), dir: sdirs[i], queue: [], alive: true, score: 0, name: p.name }; }),
-        food: [], over: null, round: (state ? state.round + 1 : 1) };
+        food: [], over: null, round: (state ? state.round + 1 : 1), wait: 3 };
       for (var k = 0; k < 4; k++) state.food.push(freeCell(state.snakes, state.food));
     }
     if (host) newRound();
@@ -109,18 +109,25 @@ ArkGames.register("serpent", { start: function (api) {
         if (state.over != null) {
           waitT += dt;
           if (waitT > 4) { waitT = 0; newRound(); }
+        } else if (state.wait > 0) {
+          state.wait -= dt;
+          if (t >= 0.12) { t = 0; net.send({ s: { snakes: state.snakes.map(function (s) { return { body: s.body, alive: s.alive, score: s.score, name: s.name, dir: s.dir, queue: [] }; }), food: state.food, over: null, round: state.round, wait: state.wait } }); }
         } else if (t >= 0.12) {
           t = 0;
           step(state.snakes, state.food, function () { state.food.push(freeCell(state.snakes, state.food)); });
           var alive = state.snakes.filter(function (s) { return s.alive; });
           if (alive.length <= 1) state.over = alive.length ? state.snakes.indexOf(alive[0]) : -1;
           net.send({ s: { snakes: state.snakes.map(function (s) { return { body: s.body, alive: s.alive, score: s.score, name: s.name, dir: s.dir, queue: [] }; }),
-            food: state.food, over: state.over, round: state.round } });
+            food: state.food, over: state.over, round: state.round, wait: 0 } });
         }
       }
       if (!state) { ctx.fillStyle = "#10141c"; ctx.fillRect(0, 0, g.w, g.h); return; }
       var info = "Round " + state.round + "  " + state.snakes.map(function (s) { return s.name + ":" + s.score; }).join("  ");
       draw(state.snakes, state.food, info);
+      if (state.wait > 0 && state.over == null) {
+        ctx.fillStyle = "#fff"; ctx.font = "bold 40px system-ui"; ctx.textAlign = "center";
+        ctx.fillText("Get ready… " + Math.ceil(state.wait), g.w / 2, g.h / 2); ctx.textAlign = "left";
+      }
       if (state.over != null) {
         ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fillRect(0, g.h / 2 - 40, g.w, 80);
         ctx.fillStyle = "#fff"; ctx.font = "bold 24px system-ui"; ctx.textAlign = "center";

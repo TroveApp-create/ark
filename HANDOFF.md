@@ -22,6 +22,10 @@ the owner intends to make it public in GitHub Settings — this session could no
   soldering, local network/intranet), vehicles (maintenance, tire change, engines/transmissions),
   home & crafts — new `home` section tile in `web/app.js` (making clothes, making shoes, making
   drinks, cleaning/soap/laundry, telling time).
+- **Games (28, all original):** hub at `/games`, code in `web/g/` (`kit.js` + one file per game);
+  shared leaderboards and Wi-Fi rooms in `ark/games.py` (`/api/games/*`, SSE relay). Board games use
+  the kit's `api.board(def)` framework (vs computer / same device / Wi-Fi) and `ArkGames.util.search`.
+  Chess move generation is perft-verified. Tests: leaderboard, rooms relay, every game script served.
 - **School:** math, English, science, history lessons; interactive `:::quiz` blocks in every
   lesson and a final test per subject; math practice game.
 - **10 languages:** UI strings in `web/i18n.js`; hand-written emergency cards `content/emergency/<lang>.md`;
@@ -40,7 +44,7 @@ the owner intends to make it public in GitHub Settings — this session could no
   PyInstaller (`desktop/`), built by `.github/workflows/build-desktop.yml`, which also saves each app
   to a `download-<platform>` branch. Native Apple Silicon Mac build keeps getting cancelled for lack
   of GitHub macOS arm64 capacity; the Intel .dmg works on all Macs via Rosetta.
-- Tests: `python3 -m unittest tests.test_ark` (28 tests, all passing).
+- Tests: `python3 -m unittest tests.test_ark` (32 tests, all passing).
 
 ## Conventions
 - One guide at a time: diagrams (draw with `tools/diagrams/svg.py`, render-check them), very
@@ -51,11 +55,8 @@ the owner intends to make it public in GitHub Settings — this session could no
 - No injuring traps or weapon content beyond what's already there; keep safety warnings short and practical.
 
 ## Queue (in order) — next up
-Done this session: items 1–11 (all the guides above).
+Done this session: items 1–11 (all the guides above) and 12 (Games).
 
-12. Games section: 25+ ORIGINAL offline games in classic genres (falling-block, block-placement,
-    arcade delivery driving, snake, merge, mines, sudoku, solitaire, checkers, chess, etc.) plus
-    competitive multiplayer over the local network and shared leaderboards — no clones of named games
 13. Smart multilingual dictionary (Wiktionary/kaikki data, translations to the 10 languages)
 14. "Ask Noah" AI section: its own page/tile where people chat with Noah (multi-turn). Noah
     searches the library for each question and answers from what it finds, citing sources; it
