@@ -36,6 +36,10 @@ Owner's GitHub account: **TroveApp-create**, repo **TroveApp-create/ark** (publi
 - **Noah's models by demand:** with 8 GB+ RAM `ai_setup.plan_models()` installs large (Qwen2.5 3B) +
   small (1.5B); `ai.ModelManager.wanted()` picks small when busy (`LLM_BUSY_ACTIVE`=2 at once or
   `LLM_BUSY_PER_5MIN`=6) and large after `LLM_CALM_MIN`=10 quiet minutes; switches only between answers.
+- **Books & manuals download themselves:** updater → `Jobs.fetch_books_and_manuals()` (whole Books shelf;
+  archive.org presets once per 90 days, marker `vault/.manuals.json`). gutenberg.org can answer 503 to
+  automated downloads, so `vault.download_first()` falls back to the gutenberg.pglaf.org mirror.
+  Library ZIM sizes: the Kiwix catalog rounds to KiB — `download_content.size_ok()`.
 - **Ask Noah (chat):** `/noah` page (web/app.js `showNoah`), `POST /api/chat` (ark/server.py `chat()`):
   each message is searched in the library (short follow-ups are searched together with the previous
   question), history is trimmed to `ARK_LLM_CHAT_HISTORY_CHARS`, and `ai.CHAT_SYSTEM_PROMPT` lets Noah
@@ -68,7 +72,7 @@ Owner's GitHub account: **TroveApp-create**, repo **TroveApp-create/ark** (publi
   PyInstaller (`desktop/`), built by `.github/workflows/build-desktop.yml`, which also saves each app
   to a `download-<platform>` branch. Native Apple Silicon Mac build keeps getting cancelled for lack
   of GitHub macOS arm64 capacity; the Intel .dmg works on all Macs via Rosetta.
-- Tests: `python3 -m unittest tests.test_ark` (42 tests, all passing).
+- Tests: `python3 -m unittest tests.test_ark` (43 tests, all passing).
 
 ## Conventions
 - One guide at a time: diagrams (draw with `tools/diagrams/svg.py`, render-check them), very

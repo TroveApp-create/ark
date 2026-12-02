@@ -61,6 +61,8 @@ LLM_START_TIMEOUT_S = int(_env("LLM_START_TIMEOUT_S", "60"))
 # "essential" (default: essential items under 500 MB), "all" (every essential
 # item, including multi-GB OS images), or "off".
 AUTO_VAULT = _env("AUTO_VAULT", "essential")
+# Download the whole Books shelf (~70 public-domain books) and the archive.org field manuals: "on" or "off".
+AUTO_BOOKS = _env("AUTO_BOOKS", "on")
 
 # Automatic updates whenever there's internet (see ark/updater.py).
 AUTO_UPDATE = _env("AUTO_UPDATE", "on")                 # "off" to disable everything below

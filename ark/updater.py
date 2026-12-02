@@ -209,6 +209,13 @@ class Updater:
         except Exception as e:
             problems.append("vault")
             print(f"Vault: {e}")
+        if config.AUTO_BOOKS != "off":
+            print("== Books shelf and field manuals")
+            try:
+                self.app.jobs.fetch_books_and_manuals()
+            except Exception as e:
+                problems.append("books")
+                print(f"Books: {e}")
         profile = library_profile()
         if profile != "off":
             print(f"== Library ({profile} profile" + (", sized to this drive)" if config.AUTO_LIBRARY == "auto" else ")"))

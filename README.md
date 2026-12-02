@@ -57,6 +57,9 @@ at the bottom of every page):
 2. **Noah, the AI helper**: installed the first time (see below), then kept
    current.
 3. **Software Vault essentials** that aren't saved yet.
+   Plus the whole **Books** shelf (about 70 public-domain books, read in the
+   browser or as EPUB) and the archive.org **field manuals** (survival, medical,
+   fuel, food), refreshed every 90 days. `ARK_AUTO_BOOKS=off` skips them.
 4. **The library**: downloads the chosen set and swaps in newer monthly
    versions, deleting the old copy afterwards. It always leaves 5 GB free.
 5. **The Drug Reference**, refreshed monthly, and the **Dictionary** every 90 days.

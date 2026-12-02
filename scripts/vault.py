@@ -39,6 +39,8 @@ from catalog_vault import BOOKS, SOFTWARE, PRESETS  # noqa: E402
 VAULT = Path(os.environ.get("ARK_VAULT_DIR", ROOT / "data" / "vault"))
 UA = {"User-Agent": "ArkOfflineLibrary/0.2 (personal offline archive)"}
 GUTENBERG = os.environ.get("ARK_GUTENBERG_MIRROR", "https://www.gutenberg.org")
+# gutenberg.org sometimes refuses automated downloads (503); its official mirror serves the same files.
+GUTENBERG_MIRRORS = [GUTENBERG, "https://gutenberg.pglaf.org"]
 
 
 # ---------------------------------------------------------------- manifest --
@@ -184,8 +186,11 @@ def cmd_books(a):
         files = []
         try:
             # HTML with pictures, zipped by Gutenberg: read in the browser straight from the zip.
-            files.append(download(f"{GUTENBERG}/cache/epub/{b['pg']}/pg{b['pg']}-h.zip", d / "book.zip"))
-            files.append(download(f"{GUTENBERG}/ebooks/{b['pg']}.epub3.images", d / "book.epub"))
+            n = b["pg"]
+            files.append(download_first([f"{m}/cache/epub/{n}/pg{n}-h.zip" for m in GUTENBERG_MIRRORS], d / "book.zip"))
+            files.append(download_first([f"{GUTENBERG}/ebooks/{n}.epub3.images"] +
+                                        [f"{m}/cache/epub/{n}/pg{n}-images-3.epub" for m in GUTENBERG_MIRRORS],
+                                        d / "book.epub"))
         except Exception as e:
             print(f"    FAILED: {e}")
             continue
@@ -196,6 +201,19 @@ def cmd_books(a):
                        notes=b.get("notes", ""), source=f"Project Gutenberg #{b['pg']}",
                        files=files, checked_at=now()))
         time.sleep(2)  # be polite to Gutenberg's servers
+
+
+def download_first(urls, dest):
+    """Try each URL in turn (main site, then mirrors) until one works."""
+    err = None
+    for url in urls:
+        try:
+            return download(url, dest)
+        except Exception as e:  # 503 from a busy/blocking server, 404 on a mirror, ...
+            err = e
+            part = dest.with_name(dest.name + ".part")
+            part.unlink(missing_ok=True)
+    raise err
 
 
 def gutenberg_title(zpath):
