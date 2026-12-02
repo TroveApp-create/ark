@@ -665,6 +665,27 @@ class NoahModelByDemandTest(unittest.TestCase):
             ai_setup.ram_gb, config.AI_MODEL = saved
 
 
+class BooksAutoDownloadTest(unittest.TestCase):
+    def test_books_every_update_and_manuals_once_per_90_days(self):
+        from types import SimpleNamespace
+        from ark import jobs
+        calls = []
+        fake = SimpleNamespace(cmd_books=lambda a: calls.append(("books", a.force)),
+                               cmd_preset=lambda a: calls.append(("preset", a.name)))
+        saved = (jobs._vault_module, jobs.catalog)
+        try:
+            jobs._vault_module = lambda root: fake
+            jobs.catalog = lambda: SimpleNamespace(PRESETS={"survival-manuals": {}, "usda-food": {}})
+            with tempfile.TemporaryDirectory() as d:
+                j = jobs.Jobs(Path(d))
+                j.fetch_books_and_manuals()
+                j.fetch_books_and_manuals()
+            self.assertEqual(calls, [("books", False), ("preset", "survival-manuals"), ("preset", "usda-food"),
+                                     ("books", False)])  # books checked each time (saved ones skip); manuals once
+        finally:
+            jobs._vault_module, jobs.catalog = saved
+
+
 class VaultToolTest(unittest.TestCase):
     """scripts/vault.py verify / protect / repair against a real corrupted file."""
 

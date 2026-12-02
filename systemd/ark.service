@@ -16,8 +16,6 @@ Environment=ARK_AUTO_UPDATE=on
 Environment=ARK_AUTO_LIBRARY=auto
 # Translate every guide into all of Ark's languages (needs internet once for the translator)
 Environment=ARK_LANGUAGES=all
-# While the GitHub repo is private, updates need a token (read-only is enough):
-#Environment=ARK_GITHUB_TOKEN=github_pat_...
 ExecStart=/opt/ark/venv/bin/python -m ark
 AmbientCapabilities=CAP_NET_BIND_SERVICE
 Restart=always

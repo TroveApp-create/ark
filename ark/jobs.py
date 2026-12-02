@@ -93,6 +93,31 @@ class Jobs:
             return
         vault.cmd_software(SimpleNamespace(set="all", only=want))
 
+    def fetch_books_and_manuals(self):
+        """The whole Books shelf (public-domain books; ones already saved are skipped) and the archive.org
+        field manuals (survival, medical, fuel, food), refreshed every 90 days. Called inside a job."""
+        import json
+        import shutil
+        from pathlib import Path
+        vault = _vault_module(self.root)
+        vault.cmd_books(SimpleNamespace(shelf=None, force=False))
+        marker = Path(self.root) / ".manuals.json"
+        try:
+            done = json.loads(marker.read_text())
+        except (OSError, ValueError):
+            done = {}
+        for name in catalog().PRESETS:
+            if time.time() - done.get(name, 0) < 90 * 86400:
+                continue
+            if shutil.disk_usage(self.root).free < 10e9:
+                print("Field manuals: less than 10 GB free, skipping.")
+                break
+            print(f"\n== Field manuals: {name}")
+            vault.cmd_preset(SimpleNamespace(name=name))
+            done[name] = time.time()
+            marker.parent.mkdir(parents=True, exist_ok=True)
+            marker.write_text(json.dumps(done))
+
     def _run(self, kind, ids, size_set):
         self.log.clear()
         try:

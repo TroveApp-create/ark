@@ -195,7 +195,7 @@ class Updater:
             problems.append("code")
             print(f"Could not update Ark's code: {e}")
             if "404" in str(e) or "401" in str(e):
-                print("  (The repository is private: set ARK_GITHUB_TOKEN, or install Ark with git clone.)")
+                print("  (Check ARK_REPO, or set ARK_GITHUB_TOKEN if you use a private fork.)")
         if config.AUTO_AI != "off" and not config.LLM_COMMAND:
             print("== Noah (the AI helper)")
             try:
@@ -209,6 +209,13 @@ class Updater:
         except Exception as e:
             problems.append("vault")
             print(f"Vault: {e}")
+        if config.AUTO_BOOKS != "off":
+            print("== Books shelf and field manuals")
+            try:
+                self.app.jobs.fetch_books_and_manuals()
+            except Exception as e:
+                problems.append("books")
+                print(f"Books: {e}")
         profile = library_profile()
         if profile != "off":
             print(f"== Library ({profile} profile" + (", sized to this drive)" if config.AUTO_LIBRARY == "auto" else ")"))

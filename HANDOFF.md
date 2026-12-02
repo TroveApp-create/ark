@@ -6,8 +6,7 @@ Read this first, then `README.md`. Everything below is committed on `main`.
 An offline survival/knowledge library ("doomsday prep") that runs on a Raspberry Pi
 (its own Wi-Fi hotspot + captive portal), as Windows/Mac desktop apps, or on any laptop.
 Python stdlib server (`ark/`), vanilla-JS web app (`web/`), Markdown guides (`content/`).
-Owner's GitHub account: **TroveApp-create**, repo **TroveApp-create/ark** (currently private;
-the owner intends to make it public in GitHub Settings — this session could not change it).
+Owner's GitHub account: **TroveApp-create**, repo **TroveApp-create/ark** (public since 2026-12-02, so devices update without a token).
 
 ## Built so far
 - **Search & AI:** SQLite FTS5 index of guides (splits at ## and ### headings, reranks by heading
@@ -37,6 +36,10 @@ the owner intends to make it public in GitHub Settings — this session could no
 - **Noah's models by demand:** with 8 GB+ RAM `ai_setup.plan_models()` installs large (Qwen2.5 3B) +
   small (1.5B); `ai.ModelManager.wanted()` picks small when busy (`LLM_BUSY_ACTIVE`=2 at once or
   `LLM_BUSY_PER_5MIN`=6) and large after `LLM_CALM_MIN`=10 quiet minutes; switches only between answers.
+- **Books & manuals download themselves:** updater → `Jobs.fetch_books_and_manuals()` (whole Books shelf;
+  archive.org presets once per 90 days, marker `vault/.manuals.json`). gutenberg.org can answer 503 to
+  automated downloads, so `vault.download_first()` falls back to the gutenberg.pglaf.org mirror.
+  Library ZIM sizes: the Kiwix catalog rounds to KiB — `download_content.size_ok()`.
 - **Ask Noah (chat):** `/noah` page (web/app.js `showNoah`), `POST /api/chat` (ark/server.py `chat()`):
   each message is searched in the library (short follow-ups are searched together with the previous
   question), history is trimmed to `ARK_LLM_CHAT_HISTORY_CHARS`, and `ai.CHAT_SYSTEM_PROMPT` lets Noah
@@ -62,14 +65,14 @@ the owner intends to make it public in GitHub Settings — this session could no
 - **Offline maps:** MapLibre + PMTiles (`web/vendor/`, generated label fonts), `scripts/maps.py`
   (world overview automatically; regions on request).
 - **Photos:** `scripts/photos.py` pulls Wikipedia/Commons photos (plants) with credits when online.
-- **Auto-updates:** `ark/updater.py` — code (git or GitHub zip; needs repo public or ARK_GITHUB_TOKEN),
+- **Auto-updates:** `ark/updater.py` — code (git or GitHub zip; the repo is public, no token needed),
   library, vault, maps, drugs, photos, translations whenever online.
 - **Packaging:** Ark OS Pi image (`os/build_image.py`, `os/firstboot.sh`, version in `os/VERSION`,
   currently 000.001.002) built by `.github/workflows/build-os.yml`; Windows .exe / Mac .dmg via
   PyInstaller (`desktop/`), built by `.github/workflows/build-desktop.yml`, which also saves each app
   to a `download-<platform>` branch. Native Apple Silicon Mac build keeps getting cancelled for lack
   of GitHub macOS arm64 capacity; the Intel .dmg works on all Macs via Rosetta.
-- Tests: `python3 -m unittest tests.test_ark` (42 tests, all passing).
+- Tests: `python3 -m unittest tests.test_ark` (43 tests, all passing).
 
 ## Conventions
 - One guide at a time: diagrams (draw with `tools/diagrams/svg.py`, render-check them), very
