@@ -70,13 +70,10 @@ variables, or `/etc/systemd/system/ark.service` on the Pi):
 | `ARK_AUTO_LIBRARY` | `essential` (laptop), `standard` (Pi) | `essential` ~22 GB, `standard` ~113 GB, `full` ~245 GB, or `off` |
 | `ARK_UPDATE_HOURS` | `6` | how often to check |
 | `ARK_AUTO_DICTIONARY` | `on` | `off` skips the ~530 MB Wiktionary dictionary download |
-| `ARK_GITHUB_TOKEN` | — | needed only while the GitHub repo is private |
+| `ARK_GITHUB_TOKEN` | — | not needed (the repo is public); only for a private fork |
 
-**Private repo:** a copy made with `git clone` (logged in to GitHub) updates
-with git. A zip copy, or the Pi service, needs a read-only token: on GitHub →
-Settings → Developer settings → Fine-grained tokens, create one for this repo
-with *Contents: read*, and set `ARK_GITHUB_TOKEN` to it. (If you make the repo
-public, no token is needed.)
+**No account or token needed:** the GitHub repository is public, so every Ark —
+the Pi, laptops and the Windows app — updates itself straight from it.
 
 **Start automatically with the computer:** the Pi does this already. On a
 laptop run once: `python3 scripts/autostart.py install` (Windows:

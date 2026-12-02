@@ -195,7 +195,7 @@ class Updater:
             problems.append("code")
             print(f"Could not update Ark's code: {e}")
             if "404" in str(e) or "401" in str(e):
-                print("  (The repository is private: set ARK_GITHUB_TOKEN, or install Ark with git clone.)")
+                print("  (Check ARK_REPO, or set ARK_GITHUB_TOKEN if you use a private fork.)")
         if config.AUTO_AI != "off" and not config.LLM_COMMAND:
             print("== Noah (the AI helper)")
             try:

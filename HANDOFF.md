@@ -6,8 +6,7 @@ Read this first, then `README.md`. Everything below is committed on `main`.
 An offline survival/knowledge library ("doomsday prep") that runs on a Raspberry Pi
 (its own Wi-Fi hotspot + captive portal), as Windows/Mac desktop apps, or on any laptop.
 Python stdlib server (`ark/`), vanilla-JS web app (`web/`), Markdown guides (`content/`).
-Owner's GitHub account: **TroveApp-create**, repo **TroveApp-create/ark** (currently private;
-the owner intends to make it public in GitHub Settings — this session could not change it).
+Owner's GitHub account: **TroveApp-create**, repo **TroveApp-create/ark** (public since 2026-12-02, so devices update without a token).
 
 ## Built so far
 - **Search & AI:** SQLite FTS5 index of guides (splits at ## and ### headings, reranks by heading
@@ -62,7 +61,7 @@ the owner intends to make it public in GitHub Settings — this session could no
 - **Offline maps:** MapLibre + PMTiles (`web/vendor/`, generated label fonts), `scripts/maps.py`
   (world overview automatically; regions on request).
 - **Photos:** `scripts/photos.py` pulls Wikipedia/Commons photos (plants) with credits when online.
-- **Auto-updates:** `ark/updater.py` — code (git or GitHub zip; needs repo public or ARK_GITHUB_TOKEN),
+- **Auto-updates:** `ark/updater.py` — code (git or GitHub zip; the repo is public, no token needed),
   library, vault, maps, drugs, photos, translations whenever online.
 - **Packaging:** Ark OS Pi image (`os/build_image.py`, `os/firstboot.sh`, version in `os/VERSION`,
   currently 000.001.002) built by `.github/workflows/build-os.yml`; Windows .exe / Mac .dmg via
