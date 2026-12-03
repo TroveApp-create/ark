@@ -33,6 +33,7 @@
     { id: "books", icon: "📖", name: T("Books"), desc: T("Stories and classics for every age, from picture books to adults"), href: "/books" },
     { id: "software", icon: "💾", name: T("Software Vault"), desc: T("GPS apps, maps, operating systems, rescue tools — checked for corruption"), href: "/software" },
     { id: "maps", icon: "🗺️", name: "Maps", desc: "Offline street and terrain maps — zoom, measure distances, find coordinates", href: "/maps" },
+    { id: "connect", icon: "📱", name: "Use on your phone", desc: "QR codes to join the Wi-Fi and open Ark, and how to put Ark on a phone's home screen", href: "/connect" },
     { id: "library", icon: "📚", name: T("Library"), desc: T("Wikipedia and the full offline reference shelf"), href: "/library" }
   ];
   var SUBJECTS = [
@@ -70,6 +71,7 @@
     if (window.ArkGames) ArkGames.stop();
     if (p === "/games" || p.indexOf("/games/") === 0) return showGames(p.slice(7));
     if (p === "/noah") return showNoah();
+    if (p === "/connect") return showConnect();
     if (p === "/dictionary") return showDictionary(new URLSearchParams(location.search).get("w") || "");
     if (q) { qInput.value = q; return search(q); }
     if (p.indexOf("/guide/") === 0) return showGuide(decodeURIComponent(p.slice(7)));
@@ -85,6 +87,39 @@
     if (p.indexOf("/drugs/") === 0) return showDrug(p.slice(7));
     if (p === "/software") return showSoftware();
     return showHome();
+  }
+
+  // ---------- Use Ark on a phone (QR codes + Add to Home Screen) ----------
+  function showConnect() {
+    document.title = "Use Ark on your phone — Ark";
+    view.innerHTML = "<p>Loading…</p>";
+    var s = document.createElement("script");
+    s.src = "/qr.js";
+    s.onload = function () { fetch("/api/system").then(function (r) { return r.json(); }).then(render).catch(function () { render({}); }); };
+    document.head.appendChild(s);
+    function card(title, qrText, caption) {
+      return '<div class="connect-card"><h2>' + title + "</h2>" + (qrText ? '<div class="qr">' + QR.svg(qrText, 5) + "</div>" : "") + caption + "</div>";
+    }
+    function render(sys) {
+      var addrs = (sys.addresses && sys.addresses.length) ? sys.addresses : [location.origin];
+      var here = location.origin;
+      if (/localhost|127\.0\.0\.1/.test(here)) here = addrs[0];   // a phone can't open "localhost"
+      var wifi = sys.hotspot, wifiEsc = wifi ? wifi.replace(/([\\;,:"])/g, "\\$1") : "";
+      var html = '<div class="connect"><h1>📱 Use Ark on your phone</h1><p class="meta">No app needed — Ark runs in the phone\'s web browser (Safari on iPhone, Chrome on Android). Print this page and keep it next to Ark.</p><div class="connect-grid">';
+      if (wifi) html += card("1. Join the Wi-Fi", sys.hotspot_password ? "" : "WIFI:T:nopass;S:" + wifiEsc + ";;",
+        "<p>Point the iPhone camera at the code and tap <b>Join</b> — or open Settings → Wi-Fi → <b>" + esc(wifi) + "</b>" +
+        (sys.hotspot_password ? " and type its password." : ".") + "</p><p class=\"meta\">If a sign-in window opens, Ark is already in it. Tap <b>Cancel</b> → <b>Use Without Internet</b>, then use step 2 in Safari.</p>");
+      html += card((wifi ? "2" : "1") + ". Open Ark", here,
+        "<p>Scan with the camera, or type into Safari:</p><p class=\"addr\">" + addrs.concat(addrs.indexOf(here) < 0 ? [here] : []).map(function (a) { return "<code>" + esc(a.replace(/^http:\/\//, "")) + "</code>"; }).join("<br>") + "</p>" +
+        (wifi ? "" : '<p class="meta">The phone must be on the same Wi-Fi as this computer.</p>'));
+      html += card((wifi ? "3" : "2") + ". Put Ark on the home screen", "",
+        '<ol class="steps"><li><b>iPhone:</b> in Safari tap the <b>Share</b> button <span class="ico">⬆︎</span> → <b>Add to Home Screen</b> → <b>Add</b>.</li>' +
+        "<li><b>Android:</b> in Chrome tap <b>⋮</b> → <b>Add to Home screen</b> (or <b>Install app</b>).</li></ol>" +
+        '<p>Ark then opens full-screen from its own ⛵ icon, like an app — and works whenever the phone is on Ark\'s Wi-Fi, with no internet.</p>' +
+        '<img src="/icons/icon-180.png" alt="" width="72" height="72" style="border-radius:16px">');
+      html += '</div><p class="noprint"><button type="button" onclick="window.print()">🖨️ Print this card</button></p></div>';
+      view.innerHTML = html;
+    }
   }
 
   // ---------- Ask Noah (chat) ----------

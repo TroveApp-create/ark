@@ -42,6 +42,14 @@ a school curriculum for kids. No internet, no app to install, no accounts.
   **AI helper, Noah**, that writes an answer from what was found and cites the sources.
   Noah is a small AI model that runs on the device itself, always on.
 
+## On an iPhone or Android phone
+
+No app to install: Ark runs in the phone's browser. Open **📱 Use on your phone**
+on the home page (or `/connect`) and print it — it shows a QR code to join Ark's
+Wi-Fi, a QR code to open Ark (`http://ark.local` on the Pi), and how to add Ark
+to the home screen (iPhone: Safari → Share → **Add to Home Screen**). Ark then
+opens full-screen from its own ⛵ icon, like an app.
+
 ## Automatic updates
 
 Whenever Ark has internet it keeps itself current, every 6 hours and a minute

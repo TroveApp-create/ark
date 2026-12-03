@@ -366,6 +366,22 @@ class ArkTest(unittest.TestCase):
         self.assertEqual(self.post("/api/chat", {"messages": [{"role": "assistant", "content": "hi"}]})[0], 400)
         self.assertEqual(self.get("/noah")[0], 200)
 
+    def test_phone_home_screen_and_connect_page(self):
+        status, headers, body = self.get("/manifest.webmanifest")
+        self.assertEqual(status, 200)
+        self.assertIn("manifest+json", headers.get("Content-Type", ""))
+        man = json.loads(body)
+        self.assertEqual((man["short_name"], man["display"]), ("Ark", "standalone"))
+        for icon in man["icons"]:
+            self.assertEqual(self.get(icon["src"])[0], 200)
+        status, _, html = self.get("/")
+        self.assertIn(b'rel="apple-touch-icon"', html)
+        self.assertEqual(self.get("/icons/icon-180.png")[0], 200)
+        self.assertEqual(self.get("/connect")[0], 200)
+        self.assertEqual(self.get("/qr.js")[0], 200)
+        addrs = self.json("/api/system")["addresses"]
+        self.assertTrue(addrs and all(a.startswith("http://") for a in addrs), addrs)
+
     def test_game_leaderboard(self):
         for name, sc in (("Ann", 50), ("Bo<b>", 120), ("Cy", 80)):
             status, res = self.post("/api/games/score", {"game": "unit-test", "name": name, "score": sc})

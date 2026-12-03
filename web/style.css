@@ -114,3 +114,11 @@ body.os header { top:38px; }
 .msg .who { font-weight:700; color:var(--accent); font-size:14px; }
 .msg .srcs { white-space:normal; font-size:13px; color:var(--muted); margin-top:6px; }
 #chat-in { width:100%; font:inherit; font-size:17px; padding:10px 12px; border:2px solid var(--line); border-radius:12px; background:var(--card); color:var(--ink); resize:vertical; }
+/* ---- Use on your phone ---- */
+.connect-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; margin:14px 0; }
+.connect-card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px 18px; text-align:center; }
+.connect-card h2 { margin:4px 0 8px; font-size:20px; }
+.connect-card .qr svg { width:200px; height:200px; max-width:100%; }
+.connect-card .addr code { font-size:18px; }
+.connect-card ol.steps { text-align:left; padding-left:20px; }
+@media print { .noprint { display:none; } .connect-card { break-inside:avoid; border:2px solid #000; } }

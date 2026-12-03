@@ -29,6 +29,7 @@ CAPTIVE_PROBES = {
     "/ncsi.txt", "/connecttest.txt", "/redirect", "/success.txt", "/canonical.html",
 }
 LOCAL_HOSTS = {"ark", "ark.local", "localhost", "127.0.0.1"}
+mimetypes.add_type("application/manifest+json", ".webmanifest")
 
 
 class LRU(OrderedDict):
@@ -242,7 +243,9 @@ class Handler(BaseHTTPRequestHandler):
         if route == "vault":
             return self.send_json({**app.vault.summary(catalog()), "job": app.jobs.status()})
         if route == "system":
-            return self.send_json({**system.status(), "local": self.is_local(), "desktop": config.DESKTOP})
+            return self.send_json({**system.status(), "local": self.is_local(), "desktop": config.DESKTOP,
+                                   "addresses": system.addresses(config.PORT_IN_USE or config.PORT,
+                                                                 self.connection.getsockname()[0])})
         if route == "maps":
             return self.send_json(app.maps.list())
         if route == "updates":
@@ -503,7 +506,7 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_bytes(target.read_bytes(), ctype, cache=cache)
 
     def static(self, path):
-        if path == "/" or path.startswith(("/guide/", "/school", "/section/", "/library", "/books", "/software", "/drugs", "/updates", "/emergency", "/maps", "/dictionary", "/noah")) \
+        if path == "/" or path.startswith(("/guide/", "/school", "/section/", "/library", "/books", "/software", "/drugs", "/updates", "/emergency", "/maps", "/dictionary", "/noah", "/connect")) \
                 or path == "/games" or path.startswith("/games/"):
             path = "/index.html"  # single-page app routes
         target = (config.WEB_DIR / path.lstrip("/")).resolve()

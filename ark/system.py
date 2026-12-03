@@ -41,11 +41,32 @@ def status():
     except (OSError, ValueError):
         pass
     ssid = _run("nmcli", "-g", "802-11-wireless.ssid", "con", "show", "ark-hotspot")
+    secured = bool(_run("nmcli", "-g", "802-11-wireless-security.key-mgmt", "con", "show", "ark-hotspot")) if ssid else None
     stations = _run("iw", "dev", "wlan0", "station", "dump")
     clients = stations.count("Station ") if stations else 0
     return dict(name="Ark OS", version=version(), os_mode=config.OS_MODE, time=time.time(),
                 disk_total=du.total, disk_free=du.free, temp_c=temp, uptime_s=uptime,
-                hotspot=ssid or None, clients=clients)
+                hotspot=ssid or None, hotspot_password=secured, clients=clients)
+
+
+def addresses(port, this_ip=None):
+    """Web addresses other devices can use to open Ark, best first (ark.local, then IP addresses)."""
+    import socket
+    suffix = "" if port in (80, None) else f":{port}"
+    out = []
+    if socket.gethostname().split(".")[0].lower() == "ark":
+        out.append(f"http://ark.local{suffix}")
+    ips = [this_ip] if this_ip and not this_ip.startswith("127.") else []
+    ips += (_run("hostname", "-I") or "").split()
+    if not ips:
+        try:
+            ips += [a[4][0] for a in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)]
+        except OSError:
+            pass
+    for ip in ips:
+        if ":" not in ip and not ip.startswith("127.") and f"http://{ip}{suffix}" not in out:
+            out.append(f"http://{ip}{suffix}")
+    return out
 
 
 def power(action):
